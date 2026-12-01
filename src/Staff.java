@@ -73,6 +73,26 @@ public final class Staff {
     }
 
     /**
+     * Inspects any facility with the shared inspection operations.
+     *
+     * @param facility a ride, washroom or other inspectable facility
+     * @param passed the result used in the scripted inspection
+     * @return true if the facility was closed while being checked
+     */
+    public boolean performInspection(Inspectable facility, boolean passed) {
+        if (facility == null) {
+            throw new IllegalArgumentException("Choose a facility to inspect.");
+        }
+        facility.beginInspection();
+        boolean closed = !facility.isOpen();
+        String status = closed ? "closed" : "open";
+        System.out.println("Staff " + staffId + " checked " + facility.getName()
+                + " while it was " + status + ".");
+        facility.finishInspection(passed);
+        return closed;
+    }
+
+    /**
      * Matches staff records by staff number.
      */
     @Override

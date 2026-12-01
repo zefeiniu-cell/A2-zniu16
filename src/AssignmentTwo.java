@@ -12,7 +12,7 @@ public class AssignmentTwo {
     private static final int FIRST_VISITOR_ID = 1001;
 
     /**
-     * Starts the demonstration at the Fool reception.
+     * Runs the reception and attraction demonstrations.
      */
     public static void main(String[] args) {
         System.out.println("Arcana After Dark");
@@ -23,6 +23,70 @@ public class AssignmentTwo {
         } catch (InvalidAgeException exception) {
             System.out.println("[FAIL] Part 1 setup: " + exception.getMessage());
         }
+
+        // Part 2 - Modelling the park's attractions.
+        try {
+            demonstrateAttractions();
+        } catch (InvalidAgeException exception) {
+            System.out.println("[FAIL] Part 2 setup: " + exception.getMessage());
+        }
+    }
+
+    /**
+     * Shows operator handover and the checks that close rides and washrooms.
+     */
+    private static void demonstrateAttractions() throws InvalidAgeException {
+        System.out.println();
+        System.out.println("Part 2 - Attractions and inspections");
+        Staff operator = new Staff(1042, "Morgan Blake", 29, "Night Watch");
+        Staff inspector = new Staff(1076, "Rowan Vale", 34, "Park Inspector");
+        Ride carousel = new Ride("13-R01", "Death Midnight Carousel", 4);
+        Attraction show = new Show("08-S01", "Strength Puppet Show", 12);
+        Toilet washroom = new Toilet("Temperance Washroom");
+        System.out.println(carousel);
+        System.out.println(show);
+        System.out.println(washroom.getName());
+
+        carousel.assignOperator(operator);
+        printCheck("Carousel operator assigned", "true",
+                Boolean.toString(carousel.getOperator() == operator));
+        carousel.removeOperator();
+        printCheck("Carousel operator removed", "true",
+                Boolean.toString(carousel.getOperator() == null));
+        carousel.assignOperator(operator);
+        printCheck("Carousel operator restored", "true",
+                Boolean.toString(carousel.getOperator() == operator));
+
+        checkInspection("Carousel passes inspection", inspector, carousel, true, "true / Passed / true");
+        checkInspection("Washroom passes inspection", inspector, washroom, true, "true / Passed / true");
+        checkInspection("Washroom stays closed after a failed check", inspector, washroom, false,
+                "true / Failed / false");
+        checkInspection("Washroom reopens after a successful recheck", inspector, washroom, true,
+                "true / Passed / true");
+
+        // The puppet show shares the attraction details but has no inspection state.
+        printCheck("Puppet show supports inspection", "false",
+                Boolean.toString(show instanceof Inspectable));
+        boolean wrongTypeRejected = false;
+        try {
+            new Show("13-R01", "Strength Puppet Show", 12);
+        } catch (IllegalArgumentException exception) {
+            wrongTypeRejected = true;
+            System.out.println(exception.getMessage());
+        }
+        printCheck("Show rejects a ride code", "true", Boolean.toString(wrongTypeRejected));
+        System.out.println("Part 2 complete.");
+    }
+
+    /**
+     * Verifies closure during a check, the recorded result and the final status.
+     */
+    private static void checkInspection(String description, Staff inspector, Inspectable facility,
+            boolean passed, String expected) {
+        boolean closedDuringCheck = inspector.performInspection(facility, passed);
+        String actual = closedDuringCheck + " / " + facility.getLastInspectionResult()
+                + " / " + facility.isOpen();
+        printCheck(description, expected, actual);
     }
 
     /**

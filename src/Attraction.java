@@ -1,0 +1,129 @@
+/**
+ * Holds the details shared by rides and shows at Arcana After Dark.
+ *
+ * @author Zefei Niu
+ */
+public abstract class Attraction {
+    /* The code used to find the attraction on the park map. */
+    private final String attractionId;
+
+    /* The name shown to visitors. */
+    private final String name;
+
+    /* The maximum number of visitors served in one cycle. */
+    private final int capacityPerCycle;
+
+    /* The staff member operating this attraction, if assigned. */
+    private Staff operator;
+
+    /**
+     * Sets up the common details for a ride or show.
+     *
+     * @param attractionId a card number, type and sequence such as 13-R01
+     * @param name a nonblank attraction name
+     * @param capacityPerCycle a positive number of seats
+     * @param typeCode R for a ride or S for a show
+     */
+    protected Attraction(String attractionId, String name, int capacityPerCycle, char typeCode) {
+        if (!isValidId(attractionId, typeCode)) {
+            throw new IllegalArgumentException("Invalid attraction code for type " + typeCode
+                    + " (" + attractionId + ").");
+        }
+        if (name == null || name.trim().isEmpty()) {
+            throw new IllegalArgumentException("Attraction name must not be blank.");
+        }
+        if (capacityPerCycle <= 0) {
+            throw new IllegalArgumentException("Seats per cycle must be positive.");
+        }
+        this.attractionId = attractionId;
+        this.name = name.trim();
+        this.capacityPerCycle = capacityPerCycle;
+    }
+
+    /**
+     * Checks the card number, attraction type and sequence in a map code.
+     */
+    private static boolean isValidId(String id, char typeCode) {
+        if (id == null || id.length() != 6 || id.charAt(2) != '-'
+                || id.charAt(3) != typeCode) {
+            return false;
+        }
+        return isDigit(id.charAt(0)) && isDigit(id.charAt(1))
+                && isDigit(id.charAt(4)) && isDigit(id.charAt(5))
+                && Integer.parseInt(id.substring(0, 2)) <= 21
+                && !id.endsWith("00");
+    }
+
+    /**
+     * Checks for a decimal digit used on the map.
+     */
+    private static boolean isDigit(char character) {
+        return character >= '0' && character <= '9';
+    }
+
+    /**
+     * Gets the attraction's map code.
+     */
+    public String getAttractionId() {
+        return attractionId;
+    }
+
+    /**
+     * Gets the name shown on the map.
+     */
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Gets the number of seats available per cycle.
+     */
+    public int getCapacityPerCycle() {
+        return capacityPerCycle;
+    }
+
+    /**
+     * Gets the staff member assigned to the attraction.
+     *
+     * @return the operator, or null if nobody is assigned
+     */
+    public Staff getOperator() {
+        return operator;
+    }
+
+    /**
+     * Assigns the operator and reports their staff number.
+     *
+     * @param operator a staff member to assign
+     */
+    public void assignOperator(Staff operator) {
+        if (operator == null) {
+            throw new IllegalArgumentException("Choose a staff member to operate " + name + ".");
+        }
+        this.operator = operator;
+        System.out.println(name + " assigned operator " + operator.getStaffId() + ".");
+    }
+
+    /**
+     * Clears the assignment and reports who was removed.
+     */
+    public void removeOperator() {
+        if (operator == null) {
+            System.out.println(name + " has no operator to remove.");
+            return;
+        }
+        int staffId = operator.getStaffId();
+        operator = null;
+        System.out.println(name + " removed operator " + staffId + ".");
+    }
+
+    /**
+     * Formats the map details and current operator for display.
+     */
+    @Override
+    public String toString() {
+        String staffNumber = operator == null ? "None" : String.valueOf(operator.getStaffId());
+        return attractionId + " | " + name + " | Seats per cycle " + capacityPerCycle
+                + " | Operator " + staffNumber;
+    }
+}
