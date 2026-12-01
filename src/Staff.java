@@ -1,0 +1,102 @@
+/**
+ * A staff member at Arcana After Dark.
+ *
+ * @author Zefei Niu
+ */
+public final class Staff {
+    /* The staff member's number. */
+    private final int staffId;
+
+    /* The staff member's registered name. */
+    private final String name;
+
+    /* The staff member's age in completed years. */
+    private final int age;
+
+    /* The role used on the staff member's badge. */
+    private final String role;
+
+    /**
+     * Creates a staff record with a badge role.
+     *
+     * @param staffId a positive staff number
+     * @param name a nonblank staff name
+     * @param role a nonblank badge role
+     * @throws InvalidAgeException if the age is negative
+     */
+    public Staff(int staffId, String name, int age, String role) throws InvalidAgeException {
+        if (staffId <= 0) {
+            throw new IllegalArgumentException("Staff number must be positive.");
+        }
+        if (name == null || name.trim().isEmpty()) {
+            throw new IllegalArgumentException("Staff name must not be blank.");
+        }
+        if (age < 0) {
+            throw new InvalidAgeException(age);
+        }
+        if (role == null || role.trim().isEmpty()) {
+            throw new IllegalArgumentException("Staff role must not be blank.");
+        }
+
+        this.staffId = staffId;
+        this.name = name.trim();
+        this.age = age;
+        this.role = role.trim();
+    }
+
+    /**
+     * Gets the staff number.
+     */
+    public int getStaffId() {
+        return staffId;
+    }
+
+    /**
+     * Gets the staff member's registered name.
+     */
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Gets the staff member's age in completed years.
+     */
+    public int getAge() {
+        return age;
+    }
+
+    /**
+     * Gets the role printed on the staff member's badge.
+     */
+    public String getRole() {
+        return role;
+    }
+
+    /**
+     * Matches staff records by staff number.
+     */
+    @Override
+    public boolean equals(Object other) {
+        if (!(other instanceof Staff)) {
+            return false;
+        }
+        Staff staff = (Staff) other;
+        return staffId == staff.staffId;
+    }
+
+    /**
+     * Uses the stable staff number as the staff member's hash code.
+     */
+    @Override
+    public int hashCode() {
+        return staffId;
+    }
+
+    /**
+     * Formats the staff member's complete record for the console.
+     */
+    @Override
+    public String toString() {
+        return "Staff " + staffId + " | " + name + " | Age " + age + " | " + role;
+    }
+}
