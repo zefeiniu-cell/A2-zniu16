@@ -1,6 +1,5 @@
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Queue;
@@ -250,9 +249,7 @@ public abstract class Attraction {
      */
     public List<Visitor> displayVisitHistoryByNameAndId() {
         List<Visitor> visits = getVisitHistory();
-        Comparator<Visitor> byNameAndId = Comparator.comparing(Visitor::getName)
-                .thenComparingInt(Visitor::getVisitorId);
-        visits.sort(byNameAndId);
+        visits.sort(new VisitorNameComparator());
         printVisitHistory("by name, then wristband number", visits);
         return visits;
     }
