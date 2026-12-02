@@ -12,7 +12,7 @@ public class AssignmentTwo {
     private static final int FIRST_VISITOR_ID = 1001;
 
     /**
-     * Runs the reception and attraction demonstrations.
+     * Runs the reception, attraction and waiting line demonstrations.
      */
     public static void main(String[] args) {
         System.out.println("Arcana After Dark");
@@ -30,6 +30,53 @@ public class AssignmentTwo {
         } catch (InvalidAgeException exception) {
             System.out.println("[FAIL] Part 2 setup: " + exception.getMessage());
         }
+
+        // Part 3 - Keeping visitors in arrival order.
+        try {
+            demonstrateWaitingLine();
+        } catch (InvalidAgeException exception) {
+            System.out.println("[FAIL] Part 3 setup: " + exception.getMessage());
+        }
+    }
+
+    /**
+     * Shows the carousel line before and after taking the first visitor.
+     */
+    private static void demonstrateWaitingLine() throws InvalidAgeException {
+        System.out.println();
+        System.out.println("Part 3 - The waiting line");
+        Ride carousel = new Ride("13-R01", "Death Midnight Carousel", 4);
+        List<Visitor> arrivals = new ArrayList<>();
+        registerVisitor(arrivals, "Mira", 22, false);
+        registerVisitor(arrivals, "Robin", 19, true);
+        registerVisitor(arrivals, "Mira", 21, false);
+        registerVisitor(arrivals, "Sam", 24, false);
+        registerVisitor(arrivals, "Ellis", 20, true);
+
+        for (Visitor visitor : arrivals) {
+            carousel.addVisitorToQueue(visitor);
+        }
+        carousel.displayQueue();
+        carousel.displayQueue();
+        printCheck("Line order after two displays", "1001 -> 1002 -> 1003 -> 1004 -> 1005",
+                visitorOrder(carousel.getWaitingVisitors()));
+        printCheck("Visitors can wait beyond the seats per cycle", "5 waiting / 4 seats",
+                carousel.getWaitingVisitors().size() + " waiting / "
+                        + carousel.getCapacityPerCycle() + " seats");
+
+        Visitor next = carousel.removeNextVisitor();
+        String nextNumber = next == null ? "None" : String.valueOf(next.getVisitorId());
+        printCheck("First visitor taken from the line", "1001", nextNumber);
+        carousel.displayQueue();
+        printCheck("Visitors still waiting", "1002 -> 1003 -> 1004 -> 1005",
+                visitorOrder(carousel.getWaitingVisitors()));
+
+        while (carousel.removeNextVisitor() != null) {
+            // The last call reports that the line is empty.
+        }
+        printCheck("Empty line has no more visitors", "0",
+                String.valueOf(carousel.getWaitingVisitors().size()));
+        System.out.println("Part 3 complete.");
     }
 
     /**

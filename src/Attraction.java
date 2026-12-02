@@ -1,3 +1,8 @@
+import java.util.ArrayList;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Queue;
+
 /**
  * Holds the details shared by rides and shows at Arcana After Dark.
  *
@@ -15,6 +20,9 @@ public abstract class Attraction {
 
     /* The staff member operating this attraction, if assigned. */
     private Staff operator;
+
+    /* The line grows as visitors arrive, regardless of the seats per cycle. */
+    private final Queue<Visitor> waitingVisitors = new LinkedList<>();
 
     /**
      * Sets up the common details for a ride or show.
@@ -115,6 +123,53 @@ public abstract class Attraction {
         int staffId = operator.getStaffId();
         operator = null;
         System.out.println(name + " removed operator " + staffId + ".");
+    }
+
+    /**
+     * Adds a visitor to the back of the line and reports who joined.
+     */
+    public void addVisitorToQueue(Visitor visitor) {
+        if (visitor == null) {
+            System.out.println(name + " could not add a visitor without a record.");
+            return;
+        }
+        waitingVisitors.offer(visitor);
+        System.out.println("Visitor " + visitor.getVisitorId() + " (" + visitor.getName()
+                + ") joined the line for " + name + ".");
+    }
+
+    /**
+     * Takes the first visitor from the line.
+     *
+     * @return the next visitor, or null if nobody is waiting
+     */
+    public Visitor removeNextVisitor() {
+        Visitor next = waitingVisitors.poll();
+        if (next == null) {
+            System.out.println(name + " has nobody waiting.");
+        } else {
+            System.out.println("Next at " + name + " is visitor " + next.getVisitorId()
+                    + " (" + next.getName() + ").");
+        }
+        return next;
+    }
+
+    /**
+     * Shows the waiting visitors from the front of the line to the back.
+     */
+    public void displayQueue() {
+        System.out.println(name + " waiting line (" + waitingVisitors.size() + "):");
+        for (Visitor visitor : waitingVisitors) {
+            System.out.println("  " + visitor);
+        }
+    }
+
+    /**
+     * Gets a copy of the line in arrival order.
+     */
+    public List<Visitor> getWaitingVisitors() {
+        // Copy the list so a report cannot move anyone out of the line.
+        return new ArrayList<>(waitingVisitors);
     }
 
     /**
