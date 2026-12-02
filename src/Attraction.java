@@ -1,4 +1,6 @@
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Queue;
@@ -23,6 +25,9 @@ public abstract class Attraction {
 
     /* The line grows as visitors arrive, regardless of the seats per cycle. */
     private final Queue<Visitor> waitingVisitors = new LinkedList<>();
+
+    /* A returning visitor leaves another entry in the order they were served. */
+    private final List<Visitor> visitHistory = new ArrayList<>();
 
     /**
      * Sets up the common details for a ride or show.
@@ -170,6 +175,99 @@ public abstract class Attraction {
     public List<Visitor> getWaitingVisitors() {
         // Copy the list so a report cannot move anyone out of the line.
         return new ArrayList<>(waitingVisitors);
+    }
+
+    /**
+     * Records one completed visit and reports who was served.
+     */
+    public void recordVisit(Visitor visitor) {
+        if (visitor == null) {
+            System.out.println(name + " could not record a visit without a visitor.");
+            return;
+        }
+        visitHistory.add(visitor);
+        System.out.println(name + " recorded a visit for " + visitor.getName()
+                + " (" + visitor.getVisitorId() + ").");
+    }
+
+    /**
+     * Checks the history for a visitor using their wristband number.
+     */
+    public boolean hasVisited(Visitor visitor) {
+        if (visitor == null) {
+            System.out.println(name + " has no visitor number to look up.");
+            return false;
+        }
+        boolean found = visitHistory.contains(visitor);
+        if (found) {
+            System.out.println(name + " found visitor " + visitor.getVisitorId()
+                    + " in the visit history.");
+        } else {
+            System.out.println(name + " has no visits for visitor " + visitor.getVisitorId() + ".");
+        }
+        return found;
+    }
+
+    /**
+     * Reports the number of completed visits, including return visits.
+     */
+    public int getVisitCount() {
+        int count = visitHistory.size();
+        System.out.println(name + " has " + count + " recorded visits.");
+        return count;
+    }
+
+    /**
+     * Gets a copy of the history in the order visitors were served.
+     */
+    public List<Visitor> getVisitHistory() {
+        return new ArrayList<>(visitHistory);
+    }
+
+    /**
+     * Shows all visits in the order visitors were served.
+     */
+    public void displayVisitHistory() {
+        printVisitHistory("in service order", visitHistory);
+    }
+
+    /**
+     * Shows visits from youngest to oldest, keeping service order for ties.
+     *
+     * @return a copy ordered by age
+     */
+    public List<Visitor> displayVisitHistoryByAge() {
+        List<Visitor> visits = getVisitHistory();
+        Collections.sort(visits);
+        printVisitHistory("by age", visits);
+        return visits;
+    }
+
+    /**
+     * Shows visits by name, using wristband numbers when names match.
+     *
+     * @return a copy ordered by name and then wristband number
+     */
+    public List<Visitor> displayVisitHistoryByNameAndId() {
+        List<Visitor> visits = getVisitHistory();
+        Comparator<Visitor> byNameAndId = Comparator.comparing(Visitor::getName)
+                .thenComparingInt(Visitor::getVisitorId);
+        visits.sort(byNameAndId);
+        printVisitHistory("by name, then wristband number", visits);
+        return visits;
+    }
+
+    /**
+     * Prints each entry in the supplied order, or reports an empty history.
+     */
+    private void printVisitHistory(String order, List<Visitor> visits) {
+        System.out.println(name + " visit history " + order + " (" + visits.size() + "):");
+        if (visits.isEmpty()) {
+            System.out.println("  No visits recorded.");
+        }
+        for (Visitor visitor : visits) {
+            System.out.println("  " + visitor);
+        }
     }
 
     /**

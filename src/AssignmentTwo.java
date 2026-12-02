@@ -12,7 +12,7 @@ public class AssignmentTwo {
     private static final int FIRST_VISITOR_ID = 1001;
 
     /**
-     * Runs the reception, attraction and waiting line demonstrations.
+     * Runs the reception, attraction, waiting line and visit history demonstrations.
      */
     public static void main(String[] args) {
         System.out.println("Arcana After Dark");
@@ -36,6 +36,13 @@ public class AssignmentTwo {
             demonstrateWaitingLine();
         } catch (InvalidAgeException exception) {
             System.out.println("[FAIL] Part 3 setup: " + exception.getMessage());
+        }
+
+        // Part 4 - Reviewing the visitors served at an attraction.
+        try {
+            demonstrateVisitHistory();
+        } catch (InvalidAgeException exception) {
+            System.out.println("[FAIL] Part 4 setup: " + exception.getMessage());
         }
     }
 
@@ -77,6 +84,42 @@ public class AssignmentTwo {
         printCheck("Empty line has no more visitors", "0",
                 String.valueOf(carousel.getWaitingVisitors().size()));
         System.out.println("Part 3 complete.");
+    }
+
+    /**
+     * Records a return visit and reviews the carousel history in two orders.
+     */
+    private static void demonstrateVisitHistory() throws InvalidAgeException {
+        System.out.println();
+        System.out.println("Part 4 - The visit history");
+        Attraction carousel = new Ride("13-R01", "Death Midnight Carousel", 4);
+        List<Visitor> visitors = new ArrayList<>();
+        Visitor mira = registerVisitor(visitors, "Mira", 22, false);
+        Visitor robin = registerVisitor(visitors, "Robin", 19, true);
+        Visitor otherMira = registerVisitor(visitors, "Mira", 21, false);
+        Visitor sam = registerVisitor(visitors, "Sam", 24, false);
+
+        carousel.recordVisit(otherMira);
+        carousel.recordVisit(robin);
+        carousel.recordVisit(mira);
+        carousel.recordVisit(otherMira);
+
+        // A fresh lookup carries the same wristband number with the orange side showing.
+        Visitor lookup = new Visitor(otherMira.getVisitorId(), otherMira.getName(),
+                otherMira.getAge(), true);
+        printCheck("Same wristband number found", "true", String.valueOf(carousel.hasVisited(lookup)));
+        printCheck("Visitor with no recorded visit", "false", String.valueOf(carousel.hasVisited(sam)));
+        printCheck("Visit count includes the return visit", "4", String.valueOf(carousel.getVisitCount()));
+
+        carousel.displayVisitHistory();
+        printCheck("Visit history by age", "1002 -> 1003 -> 1003 -> 1001",
+                visitorOrder(carousel.displayVisitHistoryByAge()));
+        printCheck("Visit history by name and wristband number", "1001 -> 1003 -> 1003 -> 1002",
+                visitorOrder(carousel.displayVisitHistoryByNameAndId()));
+        carousel.displayVisitHistory();
+        printCheck("Original service order after sorting", "1003 -> 1002 -> 1001 -> 1003",
+                visitorOrder(carousel.getVisitHistory()));
+        System.out.println("Part 4 complete.");
     }
 
     /**
