@@ -14,7 +14,7 @@ import java.util.List;
  */
 public class AssignmentTwo {
     /**
-     * Runs the park demonstrations from reception through backup and recovery.
+     * Runs the park demonstrations from reception through concurrent attraction cycles.
      */
     public static void main(String[] args) {
         System.out.println("Arcana After Dark");
@@ -66,6 +66,16 @@ public class AssignmentTwo {
             demonstrateParkSave();
         } catch (InvalidAgeException | IOException exception) {
             System.out.println("[FAIL] Part 7 setup: " + exception.getMessage());
+        }
+
+        // Part 8 - Counting visitors while attractions run together.
+        try {
+            demonstrateConcurrentCycles();
+        } catch (InvalidAgeException exception) {
+            System.out.println("[FAIL] Part 8 setup: " + exception.getMessage());
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            System.out.println("[FAIL] Part 8: interrupted while waiting for the attractions.");
         }
     }
 
@@ -444,6 +454,79 @@ public class AssignmentTwo {
                 }
             }
         }
+    }
+
+    /**
+     * Runs the Strength show and Hanged Man coaster together after the Ferris wheel.
+     */
+    private static void demonstrateConcurrentCycles()
+            throws InvalidAgeException, InterruptedException {
+        System.out.println();
+        System.out.println("Part 8 - Running attractions together");
+        ThemePark park = new ThemePark();
+        Staff wheelOperator = park.registerStaff(1042, "Morgan Blake", 29, "Ride Operator");
+        Staff theatreKeeper = park.registerStaff(1047, "Avery Shaw", 34, "Theatre Keeper");
+        Staff coasterOperator = park.registerStaff(1063, "Rowan Vale", 28, "Coaster Operator");
+        Visitor mira = park.registerVisitor("Mira", 22, false);
+        Visitor robin = park.registerVisitor("Robin", 19, true);
+        Visitor otherMira = park.registerVisitor("Mira", 21, false);
+        Ride wheel = new Ride("10-R01", "Wheel of Fortune Ferris Wheel", 4);
+        Show strength = new Show("08-S01", "Strength Puppet Show", 12);
+        Ride coaster = new Ride("12-R01", "Hanged Man Roller Coaster", 4);
+        park.registerAttraction(wheel);
+        park.registerAttraction(strength);
+        park.registerAttraction(coaster);
+        wheel.addVisitorToQueue(mira);
+        wheel.addVisitorToQueue(robin);
+        wheel.addVisitorToQueue(otherMira);
+        runParkCycle(wheel, wheelOperator);
+
+        AttendanceCounter attendance = new AttendanceCounter(park.reportAttendance());
+        printCheck("Park tally before the workers start", "3", String.valueOf(attendance.getTotal()));
+        strength.assignOperator(theatreKeeper);
+        coaster.assignOperator(coasterOperator);
+        strength.addVisitorToQueue(mira);
+        strength.addVisitorToQueue(robin);
+        coaster.addVisitorToQueue(otherMira);
+
+        AttractionCycleTask showTask = new AttractionCycleTask(strength, attendance);
+        AttractionCycleTask rideTask = new AttractionCycleTask(coaster, attendance);
+        runTogether(showTask, rideTask);
+        printCheck("Both attraction workers finished", "true / true",
+                showTask.isFinished() + " / " + rideTask.isFinished());
+        printCheck("Strength and Hanged Man visitors served", "2 / 1",
+                showTask.getServed() + " / " + rideTask.getServed());
+        printCheck("Park tally after both cycles", "6", String.valueOf(attendance.getTotal()));
+        printCheck("Shared tally agrees with attraction histories", "true",
+                Boolean.toString(attendance.getTotal() == park.reportAttendance()));
+
+        System.out.println();
+        System.out.println("One more coaster ride while Strength plays to an empty house.");
+        coaster.addVisitorToQueue(robin);
+        AttractionCycleTask emptyShow = new AttractionCycleTask(strength, attendance);
+        AttractionCycleTask oneRider = new AttractionCycleTask(coaster, attendance);
+        runTogether(emptyShow, oneRider);
+        printCheck("Empty show completes its second cycle", "true / 0 / 2",
+                emptyShow.isFinished() + " / " + emptyShow.getServed() + " / " + strength.getCyclesRun());
+        printCheck("Coaster serves one more visitor", "true / 1 / 2",
+                oneRider.isFinished() + " / " + oneRider.getServed() + " / " + coaster.getCyclesRun());
+        printCheck("Final park tally after the second pair", "7", String.valueOf(attendance.getTotal()));
+        printCheck("Final tally agrees with attraction histories", "true",
+                Boolean.toString(attendance.getTotal() == park.reportAttendance()));
+        System.out.println("Part 8 complete.");
+    }
+
+    /**
+     * Starts both workers before joining them so each attraction can run independently.
+     */
+    private static void runTogether(AttractionCycleTask first, AttractionCycleTask second)
+            throws InterruptedException {
+        Thread firstWorker = new Thread(first, "park-worker-1");
+        Thread secondWorker = new Thread(second, "park-worker-2");
+        firstWorker.start();
+        secondWorker.start();
+        firstWorker.join();
+        secondWorker.join();
     }
 
     /**

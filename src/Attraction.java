@@ -10,6 +10,9 @@ import java.util.Queue;
  * @author Zefei Niu
  */
 public abstract class Attraction {
+    /* A refused cycle has no served count. A completed empty show returns zero. */
+    static final int CYCLE_REFUSED = -1;
+
     /* The code used to find the attraction on the park map. */
     private final String attractionId;
 
@@ -302,10 +305,20 @@ public abstract class Attraction {
      * @return true if the cycle ran, even when nobody was served
      */
     public final boolean runCycle() {
+        return runCycle(null) != CYCLE_REFUSED;
+    }
+
+    /**
+     * Runs one cycle and adds its completed visits to the park tally when supplied.
+     *
+     * @param attendance the shared tally, or null for a standalone cycle
+     * @return visitors served, or CYCLE_REFUSED if the cycle could not run
+     */
+    final synchronized int runCycle(AttendanceCounter attendance) {
         String reason = operator == null ? "no operator is assigned" : getCycleRefusalReason();
         if (reason != null) {
             System.out.println(name + " cannot run: " + reason + ".");
-            return false;
+            return CYCLE_REFUSED;
         }
 
         int visitorsToServe = Math.min(capacityPerCycle, waitingVisitors.size());
@@ -313,9 +326,12 @@ public abstract class Attraction {
             recordVisit(removeNextVisitor());
         }
         cyclesRun++;
+        if (attendance != null) {
+            attendance.addServed(visitorsToServe);
+        }
         System.out.println(name + " completed cycle " + cyclesRun + " (served "
                 + visitorsToServe + ").");
-        return true;
+        return visitorsToServe;
     }
 
     /**
