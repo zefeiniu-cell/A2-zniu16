@@ -12,7 +12,7 @@ public class AssignmentTwo {
     private static final int FIRST_VISITOR_ID = 1001;
 
     /**
-     * Runs the reception, attraction, waiting line and visit history demonstrations.
+     * Runs the park demonstrations from registration through attraction cycles.
      */
     public static void main(String[] args) {
         System.out.println("Arcana After Dark");
@@ -43,6 +43,13 @@ public class AssignmentTwo {
             demonstrateVisitHistory();
         } catch (InvalidAgeException exception) {
             System.out.println("[FAIL] Part 4 setup: " + exception.getMessage());
+        }
+
+        // Part 5 - Serving one cycle at a time.
+        try {
+            demonstrateCycles();
+        } catch (InvalidAgeException exception) {
+            System.out.println("[FAIL] Part 5 setup: " + exception.getMessage());
         }
     }
 
@@ -120,6 +127,79 @@ public class AssignmentTwo {
         printCheck("Original service order after sorting", "1003 -> 1002 -> 1001 -> 1003",
                 visitorOrder(carousel.getVisitHistory()));
         System.out.println("Part 4 complete.");
+    }
+
+    /**
+     * Runs the midnight carousel and contrasts an empty ride with an empty show.
+     */
+    private static void demonstrateCycles() throws InvalidAgeException {
+        System.out.println();
+        System.out.println("Part 5 - Attraction cycles");
+        Staff operator = new Staff(1042, "Morgan Blake", 29, "Night Watch");
+        Staff theatreKeeper = new Staff(1047, "Avery Shaw", 34, "Theatre Keeper");
+        Ride carousel = new Ride("13-R01", "Death Midnight Carousel", 2);
+        Ride wheel = new Ride("10-R01", "Wheel of Fortune Ferris Wheel", 4);
+        Show theatre = new Show("10-S01", "Wheel of Fortune Puppet Theatre", 2);
+
+        List<Visitor> visitors = new ArrayList<>();
+        Visitor mira = registerVisitor(visitors, "Mira", 22, false);
+        Visitor robin = registerVisitor(visitors, "Robin", 19, true);
+        Visitor otherMira = registerVisitor(visitors, "Mira", 21, false);
+
+        carousel.assignOperator(operator);
+        for (Visitor visitor : visitors) {
+            carousel.addVisitorToQueue(visitor);
+        }
+        checkCycle("Carousel boards from the front", carousel,
+                "true | cycles 1 | waiting [1003] | history [1001 -> 1002]");
+
+        carousel.removeOperator();
+        checkCycle("Carousel refuses without an operator", carousel,
+                "false | cycles 1 | waiting [1003] | history [1001 -> 1002]");
+        carousel.assignOperator(operator);
+        carousel.beginInspection();
+        checkCycle("Carousel refuses during inspection", carousel,
+                "false | cycles 1 | waiting [1003] | history [1001 -> 1002]");
+        carousel.finishInspection(true);
+        checkCycle("Carousel resumes after inspection", carousel,
+                "true | cycles 2 | waiting [] | history [1001 -> 1002 -> 1003]");
+
+        carousel.removeOperator();
+        wheel.assignOperator(operator);
+        checkCycle("Empty Ferris wheel refuses to run", wheel,
+                "false | cycles 0 | waiting [] | history []");
+
+        theatre.assignOperator(theatreKeeper);
+        checkCycle("Show runs to an empty house", theatre,
+                "true | cycles 1 | waiting [] | history []");
+        theatre.addVisitorToQueue(mira);
+        theatre.addVisitorToQueue(robin);
+        checkCycle("Show admits its waiting audience", theatre,
+                "true | cycles 2 | waiting [] | history [1001 -> 1002]");
+        theatre.addVisitorToQueue(otherMira);
+        theatre.removeOperator();
+        checkCycle("Show refuses without an operator", theatre,
+                "false | cycles 2 | waiting [1003] | history [1001 -> 1002]");
+        System.out.println("Part 5 complete.");
+    }
+
+    /**
+     * Shows the waiting line, history and cycle count around one attempt.
+     */
+    private static void checkCycle(String description, Attraction attraction, String expected) {
+        System.out.println();
+        System.out.println(attraction.getName() + " before: " + cycleState(attraction));
+        boolean ran = attraction.runCycle();
+        printCheck(description, expected, ran + " | " + cycleState(attraction));
+    }
+
+    /**
+     * Lists the cycle count and wristbands in their current order.
+     */
+    private static String cycleState(Attraction attraction) {
+        return "cycles " + attraction.getCyclesRun()
+                + " | waiting [" + visitorOrder(attraction.getWaitingVisitors()) + "]"
+                + " | history [" + visitorOrder(attraction.getVisitHistory()) + "]";
     }
 
     /**

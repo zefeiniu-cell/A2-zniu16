@@ -28,6 +28,9 @@ public abstract class Attraction {
     /* A returning visitor leaves another entry in the order they were served. */
     private final List<Visitor> visitHistory = new ArrayList<>();
 
+    /* Completed cycles count even when a show runs to an empty house. */
+    private int cyclesRun;
+
     /**
      * Sets up the common details for a ride or show.
      *
@@ -177,6 +180,13 @@ public abstract class Attraction {
     }
 
     /**
+     * Checks whether anyone is waiting to be served.
+     */
+    protected final boolean hasWaitingVisitors() {
+        return !waitingVisitors.isEmpty();
+    }
+
+    /**
      * Records one completed visit and reports who was served.
      */
     public void recordVisit(Visitor visitor) {
@@ -266,6 +276,42 @@ public abstract class Attraction {
             System.out.println("  " + visitor);
         }
     }
+
+    /**
+     * Gets the number of cycles completed today.
+     */
+    public int getCyclesRun() {
+        return cyclesRun;
+    }
+
+    /**
+     * Runs one cycle if allowed, serving visitors from the front of the line.
+     *
+     * @return true if the cycle ran, even when nobody was served
+     */
+    public final boolean runCycle() {
+        String reason = operator == null ? "no operator is assigned" : getCycleRefusalReason();
+        if (reason != null) {
+            System.out.println(name + " cannot run: " + reason + ".");
+            return false;
+        }
+
+        int visitorsToServe = Math.min(capacityPerCycle, waitingVisitors.size());
+        for (int i = 0; i < visitorsToServe; i++) {
+            recordVisit(removeNextVisitor());
+        }
+        cyclesRun++;
+        System.out.println(name + " completed cycle " + cyclesRun + " (served "
+                + visitorsToServe + ").");
+        return true;
+    }
+
+    /**
+     * Checks the attraction's own rules after an operator has been assigned.
+     *
+     * @return a refusal reason, or null when the cycle may run
+     */
+    protected abstract String getCycleRefusalReason();
 
     /**
      * Formats the map details and current operator for display.

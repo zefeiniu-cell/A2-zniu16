@@ -20,6 +20,22 @@ public final class Ride extends Attraction implements Inspectable {
     }
 
     /**
+     * Checks that the ride is open and has at least one rider waiting.
+     *
+     * @return a refusal reason, or null when the ride can run
+     */
+    @Override
+    protected String getCycleRefusalReason() {
+        if (!isOpen()) {
+            return "the ride is closed for inspection";
+        }
+        if (!hasWaitingVisitors()) {
+            return "nobody is waiting";
+        }
+        return null;
+    }
+
+    /**
      * Checks whether the ride has been cleared for use.
      */
     @Override

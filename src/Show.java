@@ -14,4 +14,14 @@ public final class Show extends Attraction {
     public Show(String attractionId, String name, int capacityPerCycle) {
         super(attractionId, name, capacityPerCycle, 'S');
     }
+
+    /**
+     * Lets a scheduled performance go ahead, including to an empty house.
+     *
+     * @return null because an assigned operator is enough for a show to run
+     */
+    @Override
+    protected String getCycleRefusalReason() {
+        return null;
+    }
 }
