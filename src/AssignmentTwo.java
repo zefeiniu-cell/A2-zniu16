@@ -8,11 +8,8 @@ import java.util.List;
  * @author Zefei Niu
  */
 public class AssignmentTwo {
-    /* The first wristband number in the reception demonstration. */
-    private static final int FIRST_VISITOR_ID = 1001;
-
     /**
-     * Runs the park demonstrations from registration through attraction cycles.
+     * Runs the park demonstrations from reception through attendance reporting.
      */
     public static void main(String[] args) {
         System.out.println("Arcana After Dark");
@@ -50,6 +47,13 @@ public class AssignmentTwo {
             demonstrateCycles();
         } catch (InvalidAgeException exception) {
             System.out.println("[FAIL] Part 5 setup: " + exception.getMessage());
+        }
+
+        // Part 6 - Bringing the attractions together under one park.
+        try {
+            demonstrateParkManagement();
+        } catch (InvalidAgeException exception) {
+            System.out.println("[FAIL] Part 6 setup: " + exception.getMessage());
         }
     }
 
@@ -181,6 +185,109 @@ public class AssignmentTwo {
         checkCycle("Show refuses without an operator", theatre,
                 "false | cycles 2 | waiting [1003] | history [1001 -> 1002]");
         System.out.println("Part 5 complete.");
+    }
+
+    /**
+     * Registers people and attractions and follows three friends around the park.
+     */
+    private static void demonstrateParkManagement() throws InvalidAgeException {
+        System.out.println();
+        System.out.println("Part 6 - Managing the park");
+        ThemePark park = new ThemePark();
+        Staff originalOperator = park.registerStaff(1042, "Morgan Blake", 29, "Ride Operator");
+        park.registerStaff(1047, "Avery Shaw", 34, "Theatre Keeper");
+        Staff duplicateStaff = park.registerStaff(1042, "Rowan Vale", 28, "Ride Operator");
+        Staff operator = park.findStaff(1042);
+        Staff theatreKeeper = park.findStaff(1047);
+        printCheck("Duplicate staff number keeps the original record", "true / true",
+                (duplicateStaff == null) + " / " + (operator == originalOperator));
+
+        Visitor mira = park.registerVisitor("Mira", 22, false);
+        Visitor robin = park.registerVisitor("Robin", 19, true);
+        Visitor otherMira = park.registerVisitor("Mira", 21, false);
+        printCheck("Wristbands issued in registration order", "1001 / 1002 / 1003",
+                mira.getVisitorId() + " / " + robin.getVisitorId() + " / " + otherMira.getVisitorId());
+
+        Ride wheel = new Ride("10-R01", "Wheel of Fortune Ferris Wheel", 4);
+        Show puppetTheatre = new Show("10-S01", "Wheel of Fortune Puppet Theatre", 2);
+        Show strength = new Show("08-S01", "Strength Puppet Show", 12);
+        Ride coaster = new Ride("12-R01", "Hanged Man Roller Coaster", 4);
+        Ride bumperCars = new Ride("07-R01", "Chariot Bumper Cars", 4);
+        Ride nightVoyage = new Ride("18-R01", "Moon Night Voyage", 4);
+        park.registerAttraction(wheel);
+        park.registerAttraction(puppetTheatre);
+        park.registerAttraction(strength);
+        park.registerAttraction(coaster);
+        park.registerAttraction(bumperCars);
+        park.registerAttraction(nightVoyage);
+
+        boolean duplicateAttraction = park.registerAttraction(
+                new Ride("10-R01", "Spare Ferris Wheel", 2));
+        printCheck("Duplicate attraction code keeps the original entry", "false / true",
+                duplicateAttraction + " / " + (park.findAttraction("10-R01") == wheel));
+        printCheck("Find the puppet theatre by its own code", "true",
+                Boolean.toString(park.findAttraction("10-S01") == puppetTheatre));
+        printCheck("Unknown attraction code", "true",
+                Boolean.toString(park.findAttraction("21-S01") == null));
+
+        List<Visitor> friends = new ArrayList<>();
+        friends.add(mira);
+        friends.add(robin);
+        friends.add(otherMira);
+        joinGroupLine(wheel, friends);
+        runParkCycle(wheel, operator);
+
+        // Two friends go to Strength, and the other Mira goes to the coaster.
+        strength.addVisitorToQueue(mira);
+        strength.addVisitorToQueue(robin);
+        coaster.addVisitorToQueue(otherMira);
+        runParkCycle(strength, theatreKeeper);
+        runParkCycle(coaster, operator);
+
+        joinGroupLine(bumperCars, friends);
+        runParkCycle(bumperCars, operator);
+        joinGroupLine(nightVoyage, friends);
+        runParkCycle(nightVoyage, operator);
+        printCheck("Completed visits at the five stops", "3 / 2 / 1 / 3 / 3",
+                wheel.getVisitHistory().size() + " / " + strength.getVisitHistory().size()
+                        + " / " + coaster.getVisitHistory().size() + " / "
+                        + bumperCars.getVisitHistory().size() + " / "
+                        + nightVoyage.getVisitHistory().size());
+        printCheck("Attendance after the friends' route", "12 visits / 3 distinct visitors",
+                park.reportAttendance() + " visits / " + park.getDistinctVisitorCount()
+                        + " distinct visitors");
+
+        Visitor sam = park.registerVisitor("Sam", 24, false);
+        Visitor arriving = park.findVisitor(1004);
+        printCheck("New visitor is available for lookup", "true",
+                Boolean.toString(arriving == sam));
+        puppetTheatre.addVisitorToQueue(arriving);
+        printCheck("Admitted count with a new visitor still in line", "3",
+                String.valueOf(park.getDistinctVisitorCount()));
+        wheel.addVisitorToQueue(mira);
+        runParkCycle(wheel, operator);
+        printCheck("Attendance after a repeat visit", "13 visits / 3 distinct visitors",
+                park.reportAttendance() + " visits / " + park.getDistinctVisitorCount()
+                        + " distinct visitors");
+        System.out.println("Part 6 complete.");
+    }
+
+    /**
+     * Adds a group to one attraction's line in the order they arrive.
+     */
+    private static void joinGroupLine(Attraction attraction, List<Visitor> group) {
+        for (Visitor visitor : group) {
+            attraction.addVisitorToQueue(visitor);
+        }
+    }
+
+    /**
+     * Assigns an operator for one scheduled cycle, then releases them for the next stop.
+     */
+    private static void runParkCycle(Attraction attraction, Staff operator) {
+        attraction.assignOperator(operator);
+        attraction.runCycle();
+        attraction.removeOperator();
     }
 
     /**
@@ -323,7 +430,7 @@ public class AssignmentTwo {
      */
     private static Visitor registerVisitor(List<Visitor> visitors, String name, int age,
             boolean welcomesInteraction) throws InvalidAgeException {
-        int visitorId = FIRST_VISITOR_ID + visitors.size();
+        int visitorId = ThemePark.FIRST_VISITOR_ID + visitors.size();
         Visitor visitor = new Visitor(visitorId, name, age, welcomesInteraction);
         // Add only after validation so a rejected registration leaves the next number available.
         visitors.add(visitor);
