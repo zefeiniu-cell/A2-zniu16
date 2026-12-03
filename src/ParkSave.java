@@ -135,6 +135,34 @@ public final class ParkSave {
         for (Attraction attraction : attractions) {
             writeAttraction(writer, attraction);
         }
+        writeExperience(writer, park, visitors, visitorIds);
+    }
+
+    /**
+     * Writes the reception party, programme and passport entries when present.
+     */
+    private void writeExperience(BufferedWriter writer, ThemePark park,
+            Map<Integer, Visitor> visitors, List<Integer> visitorIds) throws IOException {
+        if (park.isAfterSunset()) {
+            writeLine(writer, "SUNSET|true");
+        }
+        List<Integer> party = park.getParty();
+        if (!party.isEmpty()) {
+            StringBuilder row = new StringBuilder("PARTY");
+            for (int id : party) {
+                row.append('|').append(id);
+            }
+            writeLine(writer, row.toString());
+        }
+        for (int id : visitorIds) {
+            String team = park.getChariotTeam(id);
+            if (team != null) {
+                writeLine(writer, "TEAM|" + id + "|" + team);
+            }
+            for (String page : visitors.get(id).getStamps()) {
+                writeLine(writer, "STAMP|" + id + "|" + encode(page));
+            }
+        }
     }
 
     /**
@@ -160,7 +188,9 @@ public final class ParkSave {
                 || known.welcomesInteraction() != visitor.welcomesInteraction())) {
             throw new IOException("Conflicting visitor details for wristband " + id + ".");
         }
-        visitors.put(id, visitor);
+        if (known == null) {
+            visitors.put(id, visitor);
+        }
     }
 
     /**
@@ -233,12 +263,52 @@ public final class ParkSave {
                 case "VISIT":
                     readAttendance(park, fields);
                     break;
+                case "SUNSET":
+                    requireFields(fields, 2);
+                    if (!readBoolean(fields[1])) {
+                        throw new IllegalArgumentException("A sunset record must be true.");
+                    }
+                    park.beginSunset();
+                    break;
+                case "PARTY":
+                    List<Visitor> party = new ArrayList<>();
+                    for (int i = 1; i < fields.length; i++) {
+                        party.add(registeredVisitor(park, fields[i]));
+                    }
+                    if (party.isEmpty()) {
+                        throw new IllegalArgumentException("No wristbands found on the party row.");
+                    }
+                    park.setParty(party);
+                    break;
+                case "TEAM":
+                    requireFields(fields, 3);
+                    park.chooseChariotTeam(registeredVisitor(park, fields[1]), fields[2]);
+                    break;
+                case "STAMP":
+                    requireFields(fields, 3);
+                    String page = decode(fields[2]);
+                    if (page.trim().isEmpty()) {
+                        throw new IllegalArgumentException("Missing passport page.");
+                    }
+                    registeredVisitor(park, fields[1]).collectStamp(page);
+                    break;
                 default:
                     throw new IllegalArgumentException("Unknown record type " + fields[0] + ".");
             }
-        } catch (IllegalArgumentException | InvalidAgeException exception) {
+        } catch (IllegalArgumentException | IllegalStateException | InvalidAgeException exception) {
             throw new MalformedRecordException(lineNumber, exception.getMessage());
         }
+    }
+
+    /**
+     * Looks up the original wristband record for a saved experience.
+     */
+    private Visitor registeredVisitor(ThemePark park, String id) {
+        Visitor visitor = park.findVisitor(Integer.parseInt(id));
+        if (visitor == null) {
+            throw new IllegalArgumentException("Unknown wristband number " + id + ".");
+        }
+        return visitor;
     }
 
     /**

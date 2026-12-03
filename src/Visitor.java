@@ -1,3 +1,9 @@
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
 /**
  * A visitor registered at Arcana After Dark.
  *
@@ -15,6 +21,9 @@ public final class Visitor implements Comparable<Visitor> {
 
     /* True when the orange side of the wristband faces out. */
     private boolean welcomesInteraction;
+
+    /* Each passport page holds at most one stamp. */
+    private final Set<String> stamps = new HashSet<>();
 
     /**
      * Creates a visitor with a wristband and an initial colour.
@@ -87,6 +96,24 @@ public final class Visitor implements Comparable<Visitor> {
     }
 
     /**
+     * Presses a stamp on a passport page once.
+     *
+     * @return true if the page received its first stamp
+     */
+    boolean collectStamp(String page) {
+        return stamps.add(page);
+    }
+
+    /**
+     * Lists the passport pages stamped so far in map-code order.
+     */
+    List<String> getStamps() {
+        List<String> pages = new ArrayList<>(stamps);
+        Collections.sort(pages);
+        return pages;
+    }
+
+    /**
      * Orders visitors by age. Visitors of the same age compare as equal for sorting.
      */
     @Override
@@ -123,3 +150,4 @@ public final class Visitor implements Comparable<Visitor> {
                 + " | " + getWristbandColour();
     }
 }
+

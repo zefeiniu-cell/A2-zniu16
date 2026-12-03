@@ -27,6 +27,15 @@ public final class ThemePark {
     /* The next number available at reception. */
     private long nextVisitorId = FIRST_VISITOR_ID;
 
+    /* The companions selected at the reception desk. */
+    private final List<Integer> party = new ArrayList<>();
+
+    /* Each wristband's selected side for Chariot's special rounds. */
+    private final Map<Integer, String> chariotTeams = new HashMap<>();
+
+    /* The lighting cue for Chariot and the Moon's first sailing. */
+    private boolean afterSunset;
+
     /**
      * Adds an attraction under its map code and protects any existing entry.
      *
@@ -213,5 +222,62 @@ public final class ThemePark {
         System.out.println("Park totals | visits " + visits + " | distinct visitors "
                 + getDistinctVisitorCount());
         return visits;
+    }
+
+    /**
+     * Confirms the party at reception in the order entered.
+     */
+    void setParty(List<Visitor> members) {
+        List<Integer> ids = new ArrayList<>();
+        for (Visitor member : members) {
+            int id = member.getVisitorId();
+            if (!visitors.containsKey(id) || ids.contains(id)) {
+                throw new IllegalArgumentException("Check the wristband numbers for the party.");
+            }
+            ids.add(id);
+        }
+        party.clear();
+        party.addAll(ids);
+    }
+
+    /**
+     * Copies the party's wristband numbers for route choices and backups.
+     */
+    List<Integer> getParty() {
+        return new ArrayList<>(party);
+    }
+
+    /**
+     * Turns on the park's sunset lighting cue.
+     */
+    void beginSunset() {
+        afterSunset = true;
+    }
+
+    /**
+     * Checks if the programme has reached sunset.
+     */
+    boolean isAfterSunset() {
+        return afterSunset;
+    }
+
+    /**
+     * Saves a visitor's choice for the black and white rounds.
+     */
+    void chooseChariotTeam(Visitor visitor, String side) {
+        if (!afterSunset) {
+            throw new IllegalStateException("Team rounds start after sunset.");
+        }
+        if (!"black".equals(side) && !"white".equals(side)) {
+            throw new IllegalArgumentException("Choose black or white.");
+        }
+        chariotTeams.put(visitor.getVisitorId(), side);
+    }
+
+    /**
+     * Gets a wristband's chosen side, or null before the choice has been made.
+     */
+    String getChariotTeam(int visitorId) {
+        return chariotTeams.get(visitorId);
     }
 }
