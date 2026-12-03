@@ -1,0 +1,337 @@
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Writes and rebuilds an Arcana After Dark park from a UTF-8 text backup.
+ * Staff and visitor rows come first. Each attraction row is followed by its
+ * waiting and served rows, which identify the attraction and wristband number.
+ *
+ * @author Zefei Niu
+ */
+public final class ParkSave {
+    /**
+     * Writes the park to a temporary file and replaces the backup after writing succeeds.
+     *
+     * @return true if the backup was saved
+     */
+    public boolean save(ThemePark park, Path file) {
+        Path temporary = null;
+        try {
+            Path destination = file.toAbsolutePath();
+            temporary = Files.createTempFile(destination.getParent(), "arcana-", ".tmp");
+            try (BufferedWriter writer = Files.newBufferedWriter(temporary)) {
+                writePark(writer, park);
+            }
+            try {
+                Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException | FileAlreadyExistsException exception) {
+                Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING);
+            }
+            System.out.println("Saved park to " + destination);
+            return true;
+        } catch (IOException exception) {
+            System.out.println("Could not save park to " + file + " | " + exception.getMessage());
+            return false;
+        } finally {
+            if (temporary != null) {
+                try {
+                    Files.deleteIfExists(temporary);
+                } catch (IOException exception) {
+                    System.out.println("Could not clear temporary save " + temporary);
+                }
+            }
+        }
+    }
+
+    /**
+     * Loads a fresh park and reports bad rows without interrupting the rest of the file.
+     *
+     * @return the restored park, or null when the file could not be read
+     */
+    public ThemePark load(Path file) {
+        ThemePark park = new ThemePark();
+        int skipped = 0;
+        try (BufferedReader reader = Files.newBufferedReader(file)) {
+            int lineNumber = 0;
+            String line;
+            while ((line = reader.readLine()) != null) {
+                lineNumber++;
+                if (!line.trim().isEmpty()) {
+                    try {
+                        readRecord(park, line, lineNumber);
+                    } catch (MalformedRecordException exception) {
+                        skipped++;
+                        System.out.println("Skipped " + exception.getMessage());
+                    }
+                }
+            }
+        } catch (NoSuchFileException exception) {
+            System.out.println("Backup file not found: " + file);
+            return null;
+        } catch (IOException exception) {
+            System.out.println("Could not read backup " + file + " | " + exception.getMessage());
+            return null;
+        }
+        System.out.println("Loaded " + file.toAbsolutePath() + " | skipped records " + skipped);
+        return park;
+    }
+
+    /**
+     * Writes the people referenced by the park, then the counters and attractions.
+     */
+    private void writePark(BufferedWriter writer, ThemePark park) throws IOException {
+        List<Attraction> attractions = park.getAttractions();
+        Map<Integer, Staff> staff = new HashMap<>();
+        Map<Integer, Visitor> visitors = new HashMap<>();
+        for (Staff member : park.getStaffMembers()) {
+            rememberStaff(staff, member);
+        }
+        for (Visitor visitor : park.getVisitors()) {
+            rememberVisitor(visitors, visitor);
+        }
+        // Include anyone attached directly to an attraction through its own methods.
+        for (Attraction attraction : attractions) {
+            if (attraction.getOperator() != null) {
+                rememberStaff(staff, attraction.getOperator());
+            }
+            for (Visitor visitor : attraction.getWaitingVisitors()) {
+                rememberVisitor(visitors, visitor);
+            }
+            for (Visitor visitor : attraction.getVisitHistory()) {
+                rememberVisitor(visitors, visitor);
+            }
+        }
+
+        List<Integer> staffIds = new ArrayList<>(staff.keySet());
+        Collections.sort(staffIds);
+        for (int id : staffIds) {
+            Staff member = staff.get(id);
+            writeLine(writer, "STAFF|" + id + "|" + encode(member.getName())
+                    + "|" + member.getAge() + "|" + encode(member.getRole()));
+        }
+        long nextId = park.getNextVisitorId();
+        List<Integer> visitorIds = new ArrayList<>(visitors.keySet());
+        Collections.sort(visitorIds);
+        for (int id : visitorIds) {
+            Visitor visitor = visitors.get(id);
+            writeLine(writer, "VISITOR|" + id + "|" + encode(visitor.getName())
+                    + "|" + visitor.getAge() + "|" + visitor.welcomesInteraction());
+            nextId = Math.max(nextId, (long) id + 1);
+        }
+        writeLine(writer, "NEXT|" + nextId);
+        for (Attraction attraction : attractions) {
+            writeAttraction(writer, attraction);
+        }
+    }
+
+    /**
+     * Keeps one record per staff number and rejects any conflicting details.
+     */
+    private void rememberStaff(Map<Integer, Staff> staff, Staff member) throws IOException {
+        int id = member.getStaffId();
+        Staff known = staff.get(id);
+        if (known != null && (!known.getName().equals(member.getName())
+                || known.getAge() != member.getAge() || !known.getRole().equals(member.getRole()))) {
+            throw new IOException("Conflicting staff details for number " + id + ".");
+        }
+        staff.put(id, member);
+    }
+
+    /**
+     * Keeps one record per wristband number and rejects any conflicting details.
+     */
+    private void rememberVisitor(Map<Integer, Visitor> visitors, Visitor visitor) throws IOException {
+        int id = visitor.getVisitorId();
+        Visitor known = visitors.get(id);
+        if (known != null && (!known.getName().equals(visitor.getName()) || known.getAge() != visitor.getAge()
+                || known.welcomesInteraction() != visitor.welcomesInteraction())) {
+            throw new IOException("Conflicting visitor details for wristband " + id + ".");
+        }
+        visitors.put(id, visitor);
+    }
+
+    /**
+     * Writes an attraction followed by its waiting line and visit history.
+     */
+    private void writeAttraction(BufferedWriter writer, Attraction attraction) throws IOException {
+        String code = attraction.getAttractionId();
+        Staff operator = attraction.getOperator();
+        int operatorId = operator == null ? 0 : operator.getStaffId();
+        String details = code + "|" + encode(attraction.getName()) + "|"
+                + attraction.getCapacityPerCycle() + "|" + attraction.getCyclesRun() + "|" + operatorId;
+        if (attraction instanceof Ride) {
+            Ride ride = (Ride) attraction;
+            writeLine(writer, "RIDE|" + details + "|" + ride.isInspectionInProgress()
+                    + "|" + encode(ride.getLastInspectionResult()));
+        } else if (attraction instanceof Show) {
+            writeLine(writer, "SHOW|" + details);
+        } else {
+            throw new IOException("Unknown attraction type for " + code + ".");
+        }
+        for (Visitor visitor : attraction.getWaitingVisitors()) {
+            writeLine(writer, "QUEUE|" + code + "|" + visitor.getVisitorId());
+        }
+        for (Visitor visitor : attraction.getVisitHistory()) {
+            writeLine(writer, "VISIT|" + code + "|" + visitor.getVisitorId());
+        }
+    }
+
+    /**
+     * Writes one complete record on its own line.
+     */
+    private void writeLine(BufferedWriter writer, String line) throws IOException {
+        writer.write(line);
+        writer.newLine();
+    }
+
+    /**
+     * Rebuilds the object described by a row and attaches its line number to any error.
+     */
+    private void readRecord(ThemePark park, String line, int lineNumber) throws MalformedRecordException {
+        String[] fields = line.split("\\|", -1);
+        try {
+            switch (fields[0]) {
+                case "STAFF":
+                    requireFields(fields, 5);
+                    int staffId = Integer.parseInt(fields[1]);
+                    Staff member = park.registerStaff(staffId, decode(fields[2]),
+                            Integer.parseInt(fields[3]), decode(fields[4]));
+                    if (member == null) {
+                        throw new IllegalArgumentException("Duplicate staff number " + staffId + ".");
+                    }
+                    break;
+                case "VISITOR":
+                    requireFields(fields, 5);
+                    Visitor visitor = new Visitor(Integer.parseInt(fields[1]), decode(fields[2]),
+                            Integer.parseInt(fields[3]), readBoolean(fields[4]));
+                    park.restoreVisitor(visitor);
+                    break;
+                case "NEXT":
+                    requireFields(fields, 2);
+                    park.restoreNextVisitorId(Long.parseLong(fields[1]));
+                    break;
+                case "RIDE":
+                    readAttraction(park, fields, true);
+                    break;
+                case "SHOW":
+                    readAttraction(park, fields, false);
+                    break;
+                case "QUEUE":
+                case "VISIT":
+                    readAttendance(park, fields);
+                    break;
+                default:
+                    throw new IllegalArgumentException("Unknown record type " + fields[0] + ".");
+            }
+        } catch (IllegalArgumentException | InvalidAgeException exception) {
+            throw new MalformedRecordException(lineNumber, exception.getMessage());
+        }
+    }
+
+    /**
+     * Checks the full attraction record before registering the rebuilt object.
+     */
+    private void readAttraction(ThemePark park, String[] fields, boolean isRide) {
+        requireFields(fields, isRide ? 8 : 6);
+        String code = fields[1];
+        String name = decode(fields[2]);
+        int capacity = Integer.parseInt(fields[3]);
+        int cycles = Integer.parseInt(fields[4]);
+        int staffId = Integer.parseInt(fields[5]);
+        Attraction attraction;
+        if (isRide) {
+            Ride ride = new Ride(code, name, capacity);
+            ride.restoreInspection(readBoolean(fields[6]), decode(fields[7]));
+            attraction = ride;
+        } else {
+            attraction = new Show(code, name, capacity);
+        }
+        attraction.restoreCyclesRun(cycles);
+        if (staffId != 0) {
+            Staff operator = park.findStaff(staffId);
+            if (operator == null) {
+                throw new IllegalArgumentException("Unknown operator number " + staffId + ".");
+            }
+            attraction.assignOperator(operator);
+        }
+        if (!park.registerAttraction(attraction)) {
+            throw new IllegalArgumentException("Duplicate attraction code " + code + ".");
+        }
+    }
+
+    /**
+     * Resolves the attraction and visitor before adding a waiting or served record.
+     */
+    private void readAttendance(ThemePark park, String[] fields) {
+        requireFields(fields, 3);
+        if (fields[2].isEmpty()) {
+            throw new IllegalArgumentException("Missing wristband number.");
+        }
+        int visitorId = Integer.parseInt(fields[2]);
+        Attraction attraction = park.findAttraction(fields[1]);
+        if (attraction == null) {
+            throw new IllegalArgumentException("Unknown attraction code " + fields[1] + ".");
+        }
+        Visitor visitor = park.findVisitor(visitorId);
+        if (visitor == null) {
+            throw new IllegalArgumentException("Unknown wristband number " + visitorId + ".");
+        }
+        if ("QUEUE".equals(fields[0])) {
+            attraction.addVisitorToQueue(visitor);
+        } else {
+            attraction.recordVisit(visitor);
+        }
+    }
+
+    /**
+     * Checks the column count before any values are used.
+     */
+    private void requireFields(String[] fields, int expected) {
+        if (fields.length != expected) {
+            throw new IllegalArgumentException("Expected " + expected + " fields for "
+                    + fields[0] + ", found " + fields.length + ".");
+        }
+    }
+
+    /**
+     * Reads a written boolean and rejects other values.
+     */
+    private boolean readBoolean(String field) {
+        if ("true".equals(field)) {
+            return true;
+        }
+        if ("false".equals(field)) {
+            return false;
+        }
+        throw new IllegalArgumentException("Expected true or false, found " + field + ".");
+    }
+
+    /**
+     * Escapes the separator, percent signs and line breaks in a text field.
+     */
+    private String encode(String value) {
+        return value.replace("%", "%25").replace("|", "%7C")
+                .replace("\r", "%0D").replace("\n", "%0A");
+    }
+
+    /**
+     * Decodes a text field, restoring literal percent signs last.
+     */
+    private String decode(String value) {
+        return value.replace("%7C", "|").replace("%0D", "\r")
+                .replace("%0A", "\n").replace("%25", "%");
+    }
+}

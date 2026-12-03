@@ -25,7 +25,7 @@ public final class ThemePark {
     private final Map<Integer, Staff> staff = new HashMap<>();
 
     /* The next number available at reception. */
-    private int nextVisitorId = FIRST_VISITOR_ID;
+    private long nextVisitorId = FIRST_VISITOR_ID;
 
     /**
      * Adds an attraction under its map code and protects any existing entry.
@@ -70,7 +70,10 @@ public final class ThemePark {
      */
     public Visitor registerVisitor(String name, int age, boolean welcomesInteraction)
             throws InvalidAgeException {
-        Visitor visitor = new Visitor(nextVisitorId, name, age, welcomesInteraction);
+        if (nextVisitorId > Integer.MAX_VALUE) {
+            throw new IllegalStateException("There are no wristband numbers left.");
+        }
+        Visitor visitor = new Visitor((int) nextVisitorId, name, age, welcomesInteraction);
         visitors.put(visitor.getVisitorId(), visitor);
         nextVisitorId++;
         System.out.println("Registered " + visitor);
@@ -129,6 +132,62 @@ public final class ThemePark {
     }
 
     /**
+     * Lists the registered attractions in map-code order for reports and backups.
+     */
+    List<Attraction> getAttractions() {
+        List<String> codes = new ArrayList<>(attractions.keySet());
+        Collections.sort(codes);
+        List<Attraction> ordered = new ArrayList<>();
+        for (String code : codes) {
+            ordered.add(attractions.get(code));
+        }
+        return ordered;
+    }
+
+    /**
+     * Copies the reception register for a backup.
+     */
+    List<Visitor> getVisitors() {
+        return new ArrayList<>(visitors.values());
+    }
+
+    /**
+     * Copies the staff register for a backup.
+     */
+    List<Staff> getStaffMembers() {
+        return new ArrayList<>(staff.values());
+    }
+
+    /**
+     * Gets the next wristband number for a backup.
+     */
+    long getNextVisitorId() {
+        return nextVisitorId;
+    }
+
+    /**
+     * Restores a visitor with the number already printed on their wristband.
+     */
+    void restoreVisitor(Visitor visitor) {
+        int id = visitor.getVisitorId();
+        if (visitors.containsKey(id)) {
+            throw new IllegalArgumentException("Duplicate visitor number " + id + ".");
+        }
+        visitors.put(id, visitor);
+        nextVisitorId = Math.max(nextVisitorId, (long) id + 1);
+    }
+
+    /**
+     * Restores the reception counter after the saved visitor records have been loaded.
+     */
+    void restoreNextVisitorId(long nextId) {
+        if (nextId < nextVisitorId || nextId > (long) Integer.MAX_VALUE + 1) {
+            throw new IllegalArgumentException("Invalid next wristband number " + nextId + ".");
+        }
+        nextVisitorId = nextId;
+    }
+
+    /**
      * Counts the distinct visitors who have been served across the park.
      */
     public int getDistinctVisitorCount() {
@@ -146,12 +205,10 @@ public final class ThemePark {
      */
     public int reportAttendance() {
         System.out.println("Park attendance by attraction:");
-        List<String> codes = new ArrayList<>(attractions.keySet());
-        Collections.sort(codes);
         int visits = 0;
-        for (String code : codes) {
-            System.out.print(code + " | ");
-            visits += attractions.get(code).getVisitCount();
+        for (Attraction attraction : getAttractions()) {
+            System.out.print(attraction.getAttractionId() + " | ");
+            visits += attraction.getVisitCount();
         }
         System.out.println("Park totals | visits " + visits + " | distinct visitors "
                 + getDistinctVisitorCount());

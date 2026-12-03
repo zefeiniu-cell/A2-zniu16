@@ -66,4 +66,18 @@ public final class Ride extends Attraction implements Inspectable {
     public void finishInspection(boolean passed) {
         inspection.finish(passed);
     }
+
+    /**
+     * Reports whether an inspection was still in progress at the time of a backup.
+     */
+    boolean isInspectionInProgress() {
+        return inspection.isInProgress();
+    }
+
+    /**
+     * Restores the inspection state before the ride can take another cycle.
+     */
+    void restoreInspection(boolean inProgress, String result) {
+        inspection.restore(inProgress, result);
+    }
 }

@@ -38,6 +38,25 @@ final class Inspection {
     }
 
     /**
+     * Checks whether an inspector has started a check that is still underway.
+     */
+    boolean isInProgress() {
+        return inProgress;
+    }
+
+    /**
+     * Restores the last result and whether a new check was underway.
+     */
+    void restore(boolean checking, String result) {
+        if (!"Not yet inspected".equals(result) && !"Passed".equals(result)
+                && !FAILED.equals(result)) {
+            throw new IllegalArgumentException("Unknown inspection result: " + result);
+        }
+        lastResult = result;
+        inProgress = checking;
+    }
+
+    /**
      * Closes the facility at the start of a check.
      */
     void begin() {

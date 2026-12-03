@@ -1,3 +1,8 @@
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -9,7 +14,7 @@ import java.util.List;
  */
 public class AssignmentTwo {
     /**
-     * Runs the park demonstrations from reception through attendance reporting.
+     * Runs the park demonstrations from reception through backup and recovery.
      */
     public static void main(String[] args) {
         System.out.println("Arcana After Dark");
@@ -54,6 +59,13 @@ public class AssignmentTwo {
             demonstrateParkManagement();
         } catch (InvalidAgeException exception) {
             System.out.println("[FAIL] Part 6 setup: " + exception.getMessage());
+        }
+
+        // Part 7 - Picking up the park's day from a saved file.
+        try {
+            demonstrateParkSave();
+        } catch (InvalidAgeException | IOException exception) {
+            System.out.println("[FAIL] Part 7 setup: " + exception.getMessage());
         }
     }
 
@@ -288,6 +300,150 @@ public class AssignmentTwo {
         attraction.assignOperator(operator);
         attraction.runCycle();
         attraction.removeOperator();
+    }
+
+    /**
+     * Saves the park after the friends split up and verifies normal and damaged backups.
+     */
+    private static void demonstrateParkSave() throws InvalidAgeException, IOException {
+        System.out.println();
+        System.out.println("Part 7 - Backing up the park");
+        ThemePark original = buildAfternoonPark();
+        ParkSave backups = new ParkSave();
+        Path directory = Files.createTempDirectory("arcana-part7-");
+        Path normal = directory.resolve("arcana-park.txt");
+        Path damaged = directory.resolve("arcana-park-damaged.txt");
+        boolean saved = backups.save(original, normal);
+        printCheck("Normal backup written", "true", Boolean.toString(saved));
+        if (!saved) {
+            return;
+        }
+
+        ThemePark restored = backups.load(normal);
+        printCheck("Backup loads into a fresh park", "true",
+                Boolean.toString(restored != null && restored != original));
+        if (restored == null) {
+            return;
+        }
+        printCheck("Restored number of attractions", "3", String.valueOf(restored.getAttractions().size()));
+        for (Attraction attraction : original.getAttractions()) {
+            checkRestoredAttraction(attraction, restored.findAttraction(attraction.getAttractionId()));
+        }
+
+        Attraction strength = restored.findAttraction("08-S01");
+        boolean ran = strength != null && strength.runCycle();
+        String resumed = strength == null ? "Missing attraction" : ran + " | " + cycleState(strength);
+        printCheck("Strength resumes with its saved operator and line",
+                "true | cycles 2 | waiting [] | history [1004 -> 1001 -> 1002]", resumed);
+        Visitor laterArrival = restored.registerVisitor("Eden", 20, false);
+        printCheck("Reception continues issuing wristbands", "1007",
+                String.valueOf(laterArrival.getVisitorId()));
+
+        copyWithBrokenQueueRow(normal, damaged);
+        ThemePark recovered = backups.load(damaged);
+        Attraction recoveredStrength = recovered == null ? null : recovered.findAttraction("08-S01");
+        String recoveredLine = recoveredStrength == null
+                ? "Missing attraction" : visitorOrder(recoveredStrength.getWaitingVisitors());
+        printCheck("Both valid queue entries survive the damaged row", "1001 -> 1002", recoveredLine);
+
+        printCheck("Missing backup returns to the demonstration", "true",
+                Boolean.toString(backups.load(directory.resolve("missing-park.txt")) == null));
+        printCheck("A directory cannot be loaded as a backup", "true",
+                Boolean.toString(backups.load(directory) == null));
+        printCheck("Failed save reports failure", "false",
+                Boolean.toString(backups.save(original, directory.resolve("missing-folder").resolve("park.txt"))));
+        System.out.println("Part 7 complete.");
+    }
+
+    /**
+     * Sets the save point after the Ferris wheel, when the friends choose two lines.
+     */
+    private static ThemePark buildAfternoonPark() throws InvalidAgeException {
+        ThemePark park = new ThemePark();
+        Staff wheelOperator = park.registerStaff(1042, "Morgan Blake", 29, "Ride Operator");
+        Staff theatreKeeper = park.registerStaff(1047, "Avery Shaw", 34, "Theatre Keeper");
+        Staff coasterOperator = park.registerStaff(1063, "Rowan Vale", 28, "Coaster Operator");
+        Visitor mira = park.registerVisitor("Mira", 22, false);
+        Visitor robin = park.registerVisitor("Robin", 19, true);
+        Visitor otherMira = park.registerVisitor("Mira", 21, false);
+        Visitor sam = park.registerVisitor("Sam", 24, false);
+        Visitor ellis = park.registerVisitor("Ellis", 20, true);
+        Visitor noor = park.registerVisitor("Noor", 23, true);
+        Ride wheel = new Ride("10-R01", "Wheel of Fortune Ferris Wheel", 4);
+        Show strength = new Show("08-S01", "Strength Puppet Show", 12);
+        Ride coaster = new Ride("12-R01", "Hanged Man Roller Coaster", 4);
+        park.registerAttraction(wheel);
+        park.registerAttraction(strength);
+        park.registerAttraction(coaster);
+        wheel.assignOperator(wheelOperator);
+        strength.assignOperator(theatreKeeper);
+        coaster.assignOperator(coasterOperator);
+        coasterOperator.performInspection(coaster, true);
+
+        strength.addVisitorToQueue(sam);
+        coaster.addVisitorToQueue(ellis);
+        strength.runCycle();
+        coaster.runCycle();
+        wheel.addVisitorToQueue(mira);
+        wheel.addVisitorToQueue(robin);
+        wheel.addVisitorToQueue(otherMira);
+        wheel.runCycle();
+
+        strength.addVisitorToQueue(mira);
+        strength.addVisitorToQueue(robin);
+        coaster.addVisitorToQueue(otherMira);
+        wheel.addVisitorToQueue(noor);
+        coaster.beginInspection();
+        return park;
+    }
+
+    /**
+     * Reports the saved and rebuilt states and compares all fields used by the demonstrations.
+     */
+    private static void checkRestoredAttraction(Attraction original, Attraction restored) {
+        if (restored == null) {
+            printCheck("Restored " + original.getAttractionId() + " details", "Present", "Missing");
+            return;
+        }
+        System.out.println("Saved " + original.getAttractionId() + " | " + cycleState(original));
+        System.out.println("Restored " + restored.getAttractionId() + " | " + cycleState(restored));
+        printCheck("Restored " + original.getAttractionId()
+                + " details, operator, queue and history", "true",
+                Boolean.toString(backupDetails(original).equals(backupDetails(restored))));
+    }
+
+    /**
+     * Lists the attraction and personnel details checked during the backup demonstration.
+     */
+    private static String backupDetails(Attraction attraction) {
+        String inspection = "";
+        if (attraction instanceof Ride) {
+            Ride ride = (Ride) attraction;
+            inspection = " | " + ride.isOpen() + " | " + ride.isInspectionInProgress()
+                    + " | " + ride.getLastInspectionResult();
+        }
+        return attraction.getClass().getSimpleName() + " | " + attraction
+                + " | " + attraction.getOperator() + " | cycles " + attraction.getCyclesRun()
+                + " | " + attraction.getWaitingVisitors() + " | " + attraction.getVisitHistory()
+                + inspection;
+    }
+
+    /**
+     * Inserts one blank wristband number between the two Strength queue entries.
+     */
+    private static void copyWithBrokenQueueRow(Path normal, Path damaged) throws IOException {
+        try (BufferedReader reader = Files.newBufferedReader(normal);
+                BufferedWriter writer = Files.newBufferedWriter(damaged)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                writer.write(line);
+                writer.newLine();
+                if ("QUEUE|08-S01|1001".equals(line)) {
+                    writer.write("QUEUE|08-S01|");
+                    writer.newLine();
+                }
+            }
+        }
     }
 
     /**

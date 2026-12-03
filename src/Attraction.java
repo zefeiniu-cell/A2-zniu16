@@ -285,6 +285,18 @@ public abstract class Attraction {
     }
 
     /**
+     * Restores today's count when rebuilding this attraction from a backup.
+     *
+     * @param count a nonnegative number of completed cycles
+     */
+    void restoreCyclesRun(int count) {
+        if (count < 0) {
+            throw new IllegalArgumentException("Completed cycles cannot be negative.");
+        }
+        cyclesRun = count;
+    }
+
+    /**
      * Runs one cycle if allowed, serving visitors from the front of the line.
      *
      * @return true if the cycle ran, even when nobody was served
