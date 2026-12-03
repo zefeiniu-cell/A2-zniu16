@@ -27,7 +27,7 @@ public final class ParkConsole {
     private final Scanner input;
 
     /* Only guests whose current exit is still open can stamp their ride pages. */
-    private final Map<String, List<Visitor>> atExit = new HashMap<>();
+    private final Map<Integer, String> atExit = new HashMap<>();
 
     /**
      * Opens the desk with a line-based input source.
@@ -89,13 +89,17 @@ public final class ParkConsole {
             case "map": showMap(); break;
             case "visitor": registerVisitor(); break;
             case "staff": registerStaff(); break;
+            case "list": listPeople(words); break;
             case "find": findPerson(words); break;
+            case "edit": editPerson(words); break;
+            case "remove": removePerson(words); break;
             case "band": visitor(argument(words, 1, "band ID")).flipWristband(); break;
             case "party": confirmParty(words); break;
             case "queue": joinLine(attraction(argument(words, 1, "queue CODE ID...")),
                     guests(words, 2, "queue CODE ID...")); break;
             case "cabin": boardCabin(guests(words, 1, "cabin ID...")); break;
             case "line": attraction(argument(words, 1, "line CODE")).displayQueue(); break;
+            case "leave": leaveLine(words); break;
             case "assign": assignOperator(words); break;
             case "release": attraction(argument(words, 1, "release CODE")).removeOperator(); break;
             case "inspect": inspectRide(words); break;
@@ -119,8 +123,10 @@ public final class ParkConsole {
      * Explains the input choices at the desk.
      */
     private void showHelp() {
-        System.out.println("Reception | visitor, staff, find visitor ID, find staff ID, band ID, party ID...");
-        System.out.println("Park map  | map, queue CODE ID..., cabin ID..., line CODE");
+        System.out.println("Reception | visitor, staff, list visitors/staff, find visitor/staff ID");
+        System.out.println("Records   | edit visitor/staff ID, remove visitor/staff ID");
+        System.out.println("Guests    | band ID, party ID..., cabin ID...");
+        System.out.println("Park map  | map, queue CODE ID..., line CODE, leave CODE ID");
         System.out.println("Staff     | assign CODE STAFF-ID, release CODE, inspect CODE start/pass/fail");
         System.out.println("Operate   | cycle CODE, parallel CODE CODE, history CODE service/age/name, report");
         System.out.println("After dark| sunset, team ID black/white, portrait ID, stamp CODE ID");
@@ -176,6 +182,20 @@ public final class ParkConsole {
     }
 
     /**
+     * Shows who is in the park or on the staff register.
+     */
+    private void listPeople(String[] words) {
+        String kind = argument(words, 1, "list visitors/staff");
+        if ("visitors".equalsIgnoreCase(kind)) {
+            park.displayVisitors();
+        } else if ("staff".equalsIgnoreCase(kind)) {
+            park.displayStaff();
+        } else {
+            throw new IllegalArgumentException("Use list visitors or list staff.");
+        }
+    }
+
+    /**
      * Shows a registered visitor or staff member by number.
      */
     private void findPerson(String[] words) {
@@ -187,6 +207,62 @@ public final class ParkConsole {
             park.findStaff(id);
         } else {
             throw new IllegalArgumentException("Use find visitor ID or find staff ID.");
+        }
+    }
+
+    /**
+     * Changes the entered details, keeping any fields left blank.
+     */
+    private void editPerson(String[] words) throws InvalidAgeException {
+        String kind = argument(words, 1, "edit visitor/staff ID");
+        String id = argument(words, 2, "edit visitor/staff ID");
+        if ("visitor".equalsIgnoreCase(kind)) {
+            Visitor guest = visitor(id);
+            String name = askEdit("Visitor name", guest.getName());
+            String age = askEdit("Age", String.valueOf(guest.getAge()));
+            if (name != null && age != null) {
+                guest.updateDetails(name, number(age));
+                System.out.println("Updated " + guest);
+            }
+        } else if ("staff".equalsIgnoreCase(kind)) {
+            Staff member = park.findStaff(number(id));
+            if (member == null) {
+                return;
+            }
+            String name = askEdit("Staff name", member.getName());
+            String age = askEdit("Age", String.valueOf(member.getAge()));
+            String role = askEdit("Badge role", member.getRole());
+            if (name != null && age != null && role != null) {
+                member.updateDetails(name, number(age), role);
+                System.out.println("Updated " + member);
+            }
+        } else {
+            throw new IllegalArgumentException("Use edit visitor ID or edit staff ID.");
+        }
+    }
+
+    /**
+     * Shows the field's current value and keeps it when Enter is pressed.
+     */
+    private String askEdit(String label, String current) {
+        String value = ask(label + " [" + current + "]: ");
+        return "".equals(value) ? current : value;
+    }
+
+    /**
+     * Checks a visitor out or removes a staff member from the register.
+     */
+    private void removePerson(String[] words) {
+        String kind = argument(words, 1, "remove visitor/staff ID");
+        int id = number(argument(words, 2, "remove visitor/staff ID"));
+        if ("visitor".equalsIgnoreCase(kind)) {
+            if (park.checkOutVisitor(id)) {
+                atExit.remove(id);
+            }
+        } else if ("staff".equalsIgnoreCase(kind)) {
+            park.removeStaff(id);
+        } else {
+            throw new IllegalArgumentException("Use remove visitor ID or remove staff ID.");
         }
     }
 
@@ -239,10 +315,24 @@ public final class ParkConsole {
             }
         }
         for (Visitor guest : selected) {
-            stepAwayFromExit(guest);
+            atExit.remove(guest.getVisitorId());
             attraction.addVisitorToQueue(guest);
         }
         attraction.displayQueue();
+    }
+
+    /**
+     * Lets a visitor leave the line and shows who is still waiting.
+     */
+    private void leaveLine(String[] words) {
+        Attraction venue = attraction(argument(words, 1, "leave CODE ID"));
+        Visitor guest = visitor(argument(words, 2, "leave CODE ID"));
+        if (venue.removeWaitingVisitor(guest)) {
+            venue.displayQueue();
+        } else {
+            System.out.println("Wristband " + guest.getVisitorId() + " is not waiting at "
+                    + venue.getAttractionId() + ".");
+        }
     }
 
     /**
@@ -269,7 +359,7 @@ public final class ParkConsole {
         Attraction venue = attraction(argument(words, 1, "assign CODE STAFF-ID"));
         Staff operator = park.findStaff(number(argument(words, 2, "assign CODE STAFF-ID")));
         if (operator != null) {
-            venue.assignOperator(operator);
+            park.assignOperator(venue, operator);
         }
     }
 
@@ -299,7 +389,6 @@ public final class ParkConsole {
         prepareCycle(attraction);
         int oldVisits = attraction.getVisitHistory().size();
         if (attraction.runCycle()) {
-            atExit.clear();
             openExit(attraction, oldVisits);
         }
     }
@@ -312,6 +401,10 @@ public final class ParkConsole {
         Attraction second = attraction(argument(words, 2, "parallel CODE CODE"));
         if (first == second) {
             throw new IllegalArgumentException("Choose two different attraction codes.");
+        }
+        Staff operator = first.getOperator();
+        if (operator != null && operator.equals(second.getOperator())) {
+            throw new IllegalStateException("Assign a different operator before running both attractions.");
         }
         prepareCycle(first);
         prepareCycle(second);
@@ -326,14 +419,11 @@ public final class ParkConsole {
         secondWorker.start();
         firstWorker.join();
         secondWorker.join();
-        if (firstTask.getServed() >= 0 || secondTask.getServed() >= 0) {
-            atExit.clear();
-            if (firstTask.getServed() >= 0) {
-                openExit(first, firstVisits);
-            }
-            if (secondTask.getServed() >= 0) {
-                openExit(second, secondVisits);
-            }
+        if (firstTask.getServed() >= 0) {
+            openExit(first, firstVisits);
+        }
+        if (secondTask.getServed() >= 0) {
+            openExit(second, secondVisits);
         }
         System.out.println("Park attendance after both cycles | " + attendance.getTotal());
     }
@@ -363,11 +453,10 @@ public final class ParkConsole {
     private void openExit(Attraction attraction, int oldVisits) {
         String code = attraction.getAttractionId();
         List<Visitor> history = attraction.getVisitHistory();
-        List<Visitor> served = new ArrayList<>();
         for (int i = oldVisits; i < history.size(); i++) {
             Visitor guest = history.get(i);
-            served.add(guest);
             int id = guest.getVisitorId();
+            atExit.put(id, code);
             if (CHARIOT.equals(code) && park.isAfterSunset()) {
                 System.out.println("Chariot | wristband " + id + " raced for " + park.getChariotTeam(id));
             }
@@ -376,8 +465,7 @@ public final class ParkConsole {
                         + " can step into the empty frame with portrait " + id + ".");
             }
         }
-        if (!served.isEmpty()) {
-            atExit.put(code, served);
+        if (history.size() > oldVisits) {
             System.out.println("Exit stamps available at " + code + ". Use stamp " + code + " ID.");
         }
     }
@@ -460,12 +548,12 @@ public final class ParkConsole {
                     ? "One handle locks so the guest can press the second."
                     : "The two companions pull their handles together.");
             for (Visitor guest : holders) {
-                stepAwayFromExit(guest);
+                atExit.remove(guest.getVisitorId());
                 pressStamp(guest, "VI-Lovers");
             }
         } else if ("wheel".equalsIgnoreCase(station) && holders.size() == 1) {
             System.out.println("The brass handwheel turns one notch.");
-            stepAwayFromExit(holders.get(0));
+            atExit.remove(holders.get(0).getVisitorId());
             pressStamp(holders.get(0), "X-Handwheel");
         } else {
             throw new IllegalArgumentException("Choose up to two for lovers, or one for wheel.");
@@ -499,19 +587,9 @@ public final class ParkConsole {
      * Checks that this visitor finished the relevant ride and is still at its exit.
      */
     private void checkExit(String code, Visitor visitor) {
-        List<Visitor> guests = atExit.get(code);
-        if (guests == null || !guests.contains(visitor)) {
+        if (!code.equals(atExit.get(visitor.getVisitorId()))) {
             throw new IllegalStateException("Wristband " + visitor.getVisitorId()
                     + " has no current exit at " + code + ".");
-        }
-    }
-
-    /**
-     * Closes this visitor's stamp opportunity when they go elsewhere.
-     */
-    private void stepAwayFromExit(Visitor guest) {
-        for (List<Visitor> exiting : atExit.values()) {
-            exiting.remove(guest);
         }
     }
 
@@ -519,7 +597,7 @@ public final class ParkConsole {
      * Shows the visitor's collected pages, leaving unstamped pages a surprise.
      */
     private void showPassport(String[] words) {
-        Visitor guest = visitor(argument(words, 1, "book ID"));
+        Visitor guest = registeredVisitor(argument(words, 1, "book ID"));
         System.out.println("Passport " + guest.getVisitorId() + " | stamped pages " + guest.getStamps());
     }
 
@@ -562,9 +640,20 @@ public final class ParkConsole {
     }
 
     /**
-     * Finds a visitor using their assigned wristband.
+     * Finds a visitor who can still take part in park activities.
      */
     private Visitor visitor(String id) {
+        Visitor visitor = registeredVisitor(id);
+        if (visitor.hasLeftPark()) {
+            throw new IllegalStateException("Wristband " + id + " has already left the park.");
+        }
+        return visitor;
+    }
+
+    /**
+     * Looks up a wristband, including visitors who have already checked out.
+     */
+    private Visitor registeredVisitor(String id) {
         Visitor visitor = park.findVisitor(number(id));
         if (visitor == null) {
             throw new IllegalArgumentException("Register this visitor before using their wristband.");

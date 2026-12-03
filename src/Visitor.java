@@ -14,13 +14,16 @@ public final class Visitor implements Comparable<Visitor> {
     private final int visitorId;
 
     /* The visitor's registered name. */
-    private final String name;
+    private String name;
 
     /* The visitor's age in completed years. */
-    private final int age;
+    private int age;
 
     /* True when the orange side of the wristband faces out. */
     private boolean welcomesInteraction;
+
+    /* Visitors who have left still count in the day's visit history. */
+    private boolean leftPark;
 
     /* Each passport page holds at most one stamp. */
     private final Set<String> stamps = new HashSet<>();
@@ -37,6 +40,17 @@ public final class Visitor implements Comparable<Visitor> {
         if (visitorId <= 0) {
             throw new IllegalArgumentException("Visitor number must be positive.");
         }
+        this.visitorId = visitorId;
+        this.welcomesInteraction = welcomesInteraction;
+        updateDetails(name, age);
+    }
+
+    /**
+     * Corrects the name and age on the existing wristband record.
+     *
+     * @throws InvalidAgeException if the age is negative
+     */
+    void updateDetails(String name, int age) throws InvalidAgeException {
         if (name == null || name.trim().isEmpty()) {
             throw new IllegalArgumentException("Visitor name must not be blank.");
         }
@@ -44,10 +58,22 @@ public final class Visitor implements Comparable<Visitor> {
             throw new InvalidAgeException(age);
         }
 
-        this.visitorId = visitorId;
         this.name = name.trim();
         this.age = age;
-        this.welcomesInteraction = welcomesInteraction;
+    }
+
+    /**
+     * Checks whether this wristband has left the park for the day.
+     */
+    boolean hasLeftPark() {
+        return leftPark;
+    }
+
+    /**
+     * Marks the wristband as checked out.
+     */
+    void leavePark() {
+        leftPark = true;
     }
 
     /**

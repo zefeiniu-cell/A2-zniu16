@@ -127,8 +127,9 @@ public final class ParkSave {
         Collections.sort(visitorIds);
         for (int id : visitorIds) {
             Visitor visitor = visitors.get(id);
+            String checkout = visitor.hasLeftPark() ? "|true" : "";
             writeLine(writer, "VISITOR|" + id + "|" + encode(visitor.getName())
-                    + "|" + visitor.getAge() + "|" + visitor.welcomesInteraction());
+                    + "|" + visitor.getAge() + "|" + visitor.welcomesInteraction() + checkout);
             nextId = Math.max(nextId, (long) id + 1);
         }
         writeLine(writer, "NEXT|" + nextId);
@@ -185,7 +186,8 @@ public final class ParkSave {
         int id = visitor.getVisitorId();
         Visitor known = visitors.get(id);
         if (known != null && (!known.getName().equals(visitor.getName()) || known.getAge() != visitor.getAge()
-                || known.welcomesInteraction() != visitor.welcomesInteraction())) {
+                || known.welcomesInteraction() != visitor.welcomesInteraction()
+                || known.hasLeftPark() != visitor.hasLeftPark())) {
             throw new IOException("Conflicting visitor details for wristband " + id + ".");
         }
         if (known == null) {
@@ -244,10 +246,7 @@ public final class ParkSave {
                     }
                     break;
                 case "VISITOR":
-                    requireFields(fields, 5);
-                    Visitor visitor = new Visitor(Integer.parseInt(fields[1]), decode(fields[2]),
-                            Integer.parseInt(fields[3]), readBoolean(fields[4]));
-                    park.restoreVisitor(visitor);
+                    readVisitor(park, fields);
                     break;
                 case "NEXT":
                     requireFields(fields, 2);
@@ -298,6 +297,24 @@ public final class ParkSave {
         } catch (IllegalArgumentException | IllegalStateException | InvalidAgeException exception) {
             throw new MalformedRecordException(lineNumber, exception.getMessage());
         }
+    }
+
+    /**
+     * Restores a wristband, including checkout when a backup records it.
+     */
+    private void readVisitor(ThemePark park, String[] fields) throws InvalidAgeException {
+        boolean leftPark = false;
+        if (fields.length == 6) {
+            leftPark = readBoolean(fields[5]);
+        } else {
+            requireFields(fields, 5);
+        }
+        Visitor visitor = new Visitor(Integer.parseInt(fields[1]), decode(fields[2]),
+                Integer.parseInt(fields[3]), readBoolean(fields[4]));
+        if (leftPark) {
+            visitor.leavePark();
+        }
+        park.restoreVisitor(visitor);
     }
 
     /**

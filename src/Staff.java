@@ -8,13 +8,13 @@ public final class Staff {
     private final int staffId;
 
     /* The staff member's registered name. */
-    private final String name;
+    private String name;
 
     /* The staff member's age in completed years. */
-    private final int age;
+    private int age;
 
     /* The role used on the staff member's badge. */
-    private final String role;
+    private String role;
 
     /**
      * Creates a staff record with a badge role.
@@ -28,6 +28,16 @@ public final class Staff {
         if (staffId <= 0) {
             throw new IllegalArgumentException("Staff number must be positive.");
         }
+        this.staffId = staffId;
+        updateDetails(name, age, role);
+    }
+
+    /**
+     * Corrects a staff record while keeping the same badge number.
+     *
+     * @throws InvalidAgeException if the age is negative
+     */
+    void updateDetails(String name, int age, String role) throws InvalidAgeException {
         if (name == null || name.trim().isEmpty()) {
             throw new IllegalArgumentException("Staff name must not be blank.");
         }
@@ -38,7 +48,6 @@ public final class Staff {
             throw new IllegalArgumentException("Staff role must not be blank.");
         }
 
-        this.staffId = staffId;
         this.name = name.trim();
         this.age = age;
         this.role = role.trim();

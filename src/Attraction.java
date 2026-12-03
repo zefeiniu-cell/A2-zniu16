@@ -143,9 +143,26 @@ public abstract class Attraction {
             System.out.println(name + " could not add a visitor without a record.");
             return;
         }
+        if (visitor.hasLeftPark()) {
+            throw new IllegalArgumentException("Wristband " + visitor.getVisitorId()
+                    + " has left the park.");
+        }
         waitingVisitors.offer(visitor);
         System.out.println("Visitor " + visitor.getVisitorId() + " (" + visitor.getName()
                 + ") joined the line for " + name + ".");
+    }
+
+    /**
+     * Takes a visitor out of the line without serving them.
+     *
+     * @return true if the visitor had a place in the line
+     */
+    boolean removeWaitingVisitor(Visitor visitor) {
+        if (!waitingVisitors.removeAll(Collections.singletonList(visitor))) {
+            return false;
+        }
+        System.out.println("Visitor " + visitor.getVisitorId() + " left the line for " + name + ".");
+        return true;
     }
 
     /**

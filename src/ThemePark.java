@@ -99,9 +99,49 @@ public final class ThemePark {
         if (visitor == null) {
             System.out.println("No visitor found for wristband " + visitorId + ".");
         } else {
-            System.out.println("Found " + visitor);
+            System.out.println("Found " + visitor + (visitor.hasLeftPark() ? " | left the park" : ""));
         }
         return visitor;
+    }
+
+    /**
+     * Shows visitors who are still in the park, in wristband order.
+     */
+    void displayVisitors() {
+        List<Integer> ids = new ArrayList<>(visitors.keySet());
+        Collections.sort(ids);
+        int count = 0;
+        for (int id : ids) {
+            Visitor visitor = visitors.get(id);
+            if (!visitor.hasLeftPark()) {
+                System.out.println(visitor);
+                count++;
+            }
+        }
+        System.out.println("Visitors in the park | " + count);
+    }
+
+    /**
+     * Checks out a visitor without losing their passport or completed visits.
+     *
+     * @return true if the visitor checked out
+     */
+    boolean checkOutVisitor(int id) {
+        Visitor visitor = findVisitor(id);
+        if (visitor == null) {
+            return false;
+        }
+        if (visitor.hasLeftPark()) {
+            throw new IllegalStateException("Wristband " + id + " has already left the park.");
+        }
+        for (Attraction attraction : getAttractions()) {
+            attraction.removeWaitingVisitor(visitor);
+        }
+        party.remove(Integer.valueOf(id));
+        chariotTeams.remove(id);
+        visitor.leavePark();
+        System.out.println("Wristband " + id + " checked out of the park.");
+        return true;
     }
 
     /**
@@ -138,6 +178,59 @@ public final class ThemePark {
             System.out.println("Found " + member);
         }
         return member;
+    }
+
+    /**
+     * Shows the current staff register in badge order.
+     */
+    void displayStaff() {
+        List<Integer> ids = new ArrayList<>(staff.keySet());
+        Collections.sort(ids);
+        for (int id : ids) {
+            System.out.println(staff.get(id));
+        }
+        System.out.println("Staff on the register | " + ids.size());
+    }
+
+    /**
+     * Removes a staff member after they have handed over their attraction.
+     */
+    void removeStaff(int id) {
+        Staff member = findStaff(id);
+        if (member == null) {
+            return;
+        }
+        Attraction assigned = otherAssignment(member, null);
+        if (assigned != null) {
+            throw new IllegalStateException("Release " + assigned.getAttractionId()
+                    + " before removing staff " + id + ".");
+        }
+        staff.remove(id);
+        System.out.println("Removed staff " + id + " from the register.");
+    }
+
+    /**
+     * Assigns a live operator once they are free to work at the attraction.
+     */
+    void assignOperator(Attraction attraction, Staff operator) {
+        Attraction assigned = otherAssignment(operator, attraction);
+        if (assigned != null) {
+            throw new IllegalStateException("Staff " + operator.getStaffId()
+                    + " is already assigned to " + assigned.getAttractionId() + ". Release it first.");
+        }
+        attraction.assignOperator(operator);
+    }
+
+    /**
+     * Finds a staff assignment, ignoring the attraction being assigned if supplied.
+     */
+    private Attraction otherAssignment(Staff member, Attraction current) {
+        for (Attraction attraction : getAttractions()) {
+            if (attraction != current && member.equals(attraction.getOperator())) {
+                return attraction;
+            }
+        }
+        return null;
     }
 
     /**
@@ -231,7 +324,7 @@ public final class ThemePark {
         List<Integer> ids = new ArrayList<>();
         for (Visitor member : members) {
             int id = member.getVisitorId();
-            if (!visitors.containsKey(id) || ids.contains(id)) {
+            if (!visitors.containsKey(id) || member.hasLeftPark() || ids.contains(id)) {
                 throw new IllegalArgumentException("Check the wristband numbers for the party.");
             }
             ids.add(id);
@@ -265,6 +358,9 @@ public final class ThemePark {
      * Saves a visitor's choice for the black and white rounds.
      */
     void chooseChariotTeam(Visitor visitor, String side) {
+        if (visitor.hasLeftPark()) {
+            throw new IllegalArgumentException("Wristband " + visitor.getVisitorId() + " has left the park.");
+        }
         if (!afterSunset) {
             throw new IllegalStateException("Team rounds start after sunset.");
         }
