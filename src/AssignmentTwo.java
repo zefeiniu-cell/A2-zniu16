@@ -1,11 +1,11 @@
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
+import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Scanner;
 
 /**
  * Runs the park demonstrations for Arcana After Dark.
@@ -14,9 +14,63 @@ import java.util.List;
  */
 public class AssignmentTwo {
     /**
-     * Runs the park demonstrations from reception through concurrent attraction cycles.
+     * Opens the park menu, or runs the eight scripted checks with --demo.
      */
     public static void main(String[] args) {
+        if (args.length == 1 && "--demo".equals(args[0])) {
+            runScriptedDemo();
+            return;
+        }
+
+        Scanner input = new Scanner(System.in);
+        try {
+            showMainMenu(input);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            System.out.println("The desk closed while waiting for the attraction staff.");
+        } finally {
+            input.close();
+        }
+    }
+
+    /**
+     * Lets the user open the live desk or run the scripted checks from one entry point.
+     */
+    private static void showMainMenu(Scanner input) throws InterruptedException {
+        ParkConsole desk = null;
+        while (true) {
+            System.out.println();
+            System.out.println("Arcana After Dark");
+            System.out.println("1. Open the park desk");
+            System.out.println("2. Run the scripted demonstration (Parts 1-8)");
+            System.out.println("0. Exit");
+            System.out.print("Choose 1, 2 or 0: ");
+            if (!input.hasNextLine()) {
+                return;
+            }
+            String choice = input.nextLine().trim();
+            switch (choice) {
+                case "0":
+                    return;
+                case "1":
+                    if (desk == null) {
+                        desk = new ParkConsole(input);
+                    }
+                    desk.run();
+                    break;
+                case "2":
+                    runScriptedDemo();
+                    break;
+                default:
+                    System.out.println("Enter 1, 2 or 0.");
+            }
+        }
+    }
+
+    /**
+     * Runs all eight scripted checks without reading any input.
+     */
+    private static void runScriptedDemo() {
         System.out.println("Arcana After Dark");
 
         // Part 1 - Modelling the park's people.
@@ -320,9 +374,11 @@ public class AssignmentTwo {
         System.out.println("Part 7 - Backing up the park");
         ThemePark original = buildAfternoonPark();
         ParkSave backups = new ParkSave();
-        Path directory = Files.createTempDirectory("arcana-part7-");
-        Path normal = directory.resolve("arcana-park.txt");
-        Path damaged = directory.resolve("arcana-park-damaged.txt");
+        File normal = File.createTempFile("arcana-part7-", ".txt");
+        normal.deleteOnExit();
+        File directory = normal.getParentFile();
+        File damaged = new File(directory, normal.getName() + ".damaged");
+        damaged.deleteOnExit();
         boolean saved = backups.save(original, normal);
         printCheck("Normal backup written", "true", Boolean.toString(saved));
         if (!saved) {
@@ -357,11 +413,12 @@ public class AssignmentTwo {
         printCheck("Both valid queue entries survive the damaged row", "1001 -> 1002", recoveredLine);
 
         printCheck("Missing backup returns to the demonstration", "true",
-                Boolean.toString(backups.load(directory.resolve("missing-park.txt")) == null));
+                Boolean.toString(backups.load(new File(directory, normal.getName() + ".missing")) == null));
         printCheck("A directory cannot be loaded as a backup", "true",
                 Boolean.toString(backups.load(directory) == null));
+        File missingFolder = new File(directory, normal.getName() + ".missing-folder");
         printCheck("Failed save reports failure", "false",
-                Boolean.toString(backups.save(original, directory.resolve("missing-folder").resolve("park.txt"))));
+                Boolean.toString(backups.save(original, new File(missingFolder, "park.txt"))));
         System.out.println("Part 7 complete.");
     }
 
@@ -441,18 +498,25 @@ public class AssignmentTwo {
     /**
      * Inserts one blank wristband number between the two Strength queue entries.
      */
-    private static void copyWithBrokenQueueRow(Path normal, Path damaged) throws IOException {
-        try (BufferedReader reader = Files.newBufferedReader(normal);
-                BufferedWriter writer = Files.newBufferedWriter(damaged)) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                writer.write(line);
-                writer.newLine();
-                if ("QUEUE|08-S01|1001".equals(line)) {
-                    writer.write("QUEUE|08-S01|");
+    private static void copyWithBrokenQueueRow(File normal, File damaged) throws IOException {
+        BufferedReader reader = ParkSave.openReader(normal);
+        try {
+            BufferedWriter writer = ParkSave.openWriter(damaged);
+            try {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    writer.write(line);
                     writer.newLine();
+                    if ("QUEUE|08-S01|1001".equals(line)) {
+                        writer.write("QUEUE|08-S01|");
+                        writer.newLine();
+                    }
                 }
+            } finally {
+                writer.close();
             }
+        } finally {
+            reader.close();
         }
     }
 
@@ -523,6 +587,7 @@ public class AssignmentTwo {
             throws InterruptedException {
         Thread firstWorker = new Thread(first, "park-worker-1");
         Thread secondWorker = new Thread(second, "park-worker-2");
+        System.out.println("Starting both attraction workers before waiting for either.");
         firstWorker.start();
         secondWorker.start();
         firstWorker.join();

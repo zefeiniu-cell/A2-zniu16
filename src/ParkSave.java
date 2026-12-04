@@ -1,12 +1,10 @@
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileReader;
+import java.io.FileWriter;
 import java.io.IOException;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.FileAlreadyExistsException;
-import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -26,34 +24,72 @@ public final class ParkSave {
      *
      * @return true if the backup was saved
      */
-    public boolean save(ThemePark park, Path file) {
-        Path temporary = null;
+    public boolean save(ThemePark park, File file) {
+        File temporary = null;
         try {
-            Path destination = file.toAbsolutePath();
-            temporary = Files.createTempFile(destination.getParent(), "arcana-", ".tmp");
-            try (BufferedWriter writer = Files.newBufferedWriter(temporary)) {
-                writePark(writer, park);
+            File destination = file.getAbsoluteFile();
+            File folder = destination.getParentFile();
+            if (folder == null || !folder.isDirectory()) {
+                throw new IOException("The destination folder does not exist.");
             }
+            if (destination.exists() && !destination.isFile()) {
+                throw new IOException("The destination is not a file.");
+            }
+            temporary = File.createTempFile("arcana-", ".tmp", folder);
+            BufferedWriter writer = openWriter(temporary);
             try {
-                Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException | FileAlreadyExistsException exception) {
-                Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING);
+                writePark(writer, park);
+            } finally {
+                writer.close();
             }
+            replaceBackup(temporary, destination);
             System.out.println("Saved park to " + destination);
             return true;
         } catch (IOException exception) {
-            System.out.println("Could not save park to " + file + " | " + exception.getMessage());
+            System.out.println("Could not save " + file.getName() + " | " + exception.getMessage());
             return false;
         } finally {
-            if (temporary != null) {
-                try {
-                    Files.deleteIfExists(temporary);
-                } catch (IOException exception) {
-                    System.out.println("Could not clear temporary save " + temporary);
-                }
+            if (temporary != null && temporary.exists() && !temporary.delete()) {
+                temporary.deleteOnExit();
             }
         }
+    }
+
+    /**
+     * Keeps the previous backup available until the completed file is in place.
+     */
+    private void replaceBackup(File temporary, File destination) throws IOException {
+        File previous = null;
+        if (destination.exists()) {
+            previous = File.createTempFile("arcana-previous-", ".txt", destination.getParentFile());
+            if (!previous.delete() || !destination.renameTo(previous)) {
+                previous.deleteOnExit();
+                throw new IOException("Could not set aside the previous backup.");
+            }
+        }
+        if (!temporary.renameTo(destination)) {
+            if (previous != null && !previous.renameTo(destination)) {
+                throw new IOException("Could not restore the previous backup. It is at " + previous + ".");
+            }
+            throw new IOException("Could not put the completed backup in place.");
+        }
+        if (previous != null && !previous.delete()) {
+            previous.deleteOnExit();
+        }
+    }
+
+    /**
+     * Opens a UTF-8 text file for reading one record at a time.
+     */
+    static BufferedReader openReader(File file) throws IOException {
+        return new BufferedReader(new FileReader(file, StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Opens a UTF-8 text file for writing records.
+     */
+    static BufferedWriter openWriter(File file) throws IOException {
+        return new BufferedWriter(new FileWriter(file, StandardCharsets.UTF_8));
     }
 
     /**
@@ -61,31 +97,41 @@ public final class ParkSave {
      *
      * @return the restored park, or null when the file could not be read
      */
-    public ThemePark load(Path file) {
+    public ThemePark load(File file) {
+        if (!file.exists()) {
+            System.out.println("Backup file not found: " + file.getName());
+            return null;
+        }
+        if (!file.isFile()) {
+            System.out.println("Could not read backup | The selected path is not a file.");
+            return null;
+        }
         ThemePark park = new ThemePark();
         int skipped = 0;
-        try (BufferedReader reader = Files.newBufferedReader(file)) {
-            int lineNumber = 0;
-            String line;
-            while ((line = reader.readLine()) != null) {
-                lineNumber++;
-                if (!line.trim().isEmpty()) {
-                    try {
-                        readRecord(park, line, lineNumber);
-                    } catch (MalformedRecordException exception) {
-                        skipped++;
-                        System.out.println("Skipped " + exception.getMessage());
+        try {
+            BufferedReader reader = openReader(file);
+            try {
+                int lineNumber = 0;
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    lineNumber++;
+                    if (!line.trim().isEmpty()) {
+                        try {
+                            readRecord(park, line, lineNumber);
+                        } catch (MalformedRecordException exception) {
+                            skipped++;
+                            System.out.println("Skipped " + exception.getMessage());
+                        }
                     }
                 }
+            } finally {
+                reader.close();
             }
-        } catch (NoSuchFileException exception) {
-            System.out.println("Backup file not found: " + file);
-            return null;
         } catch (IOException exception) {
             System.out.println("Could not read backup " + file + " | " + exception.getMessage());
             return null;
         }
-        System.out.println("Loaded " + file.toAbsolutePath() + " | skipped records " + skipped);
+        System.out.println("Loaded " + file.getAbsolutePath() + " | skipped records " + skipped);
         return park;
     }
 

@@ -10,7 +10,7 @@ final class AttractionCycleTask implements Runnable {
     /* The same tally is passed to every worker. */
     private final AttendanceCounter attendance;
 
-    /* The demonstration reads the results after joining the worker thread. */
+    /* After join() returns, the caller can see both values written by the worker. */
     private int served = Attraction.CYCLE_REFUSED;
     private boolean finished;
 

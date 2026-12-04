@@ -4,6 +4,9 @@
  * @author Zefei Niu
  */
 public class InvalidAgeException extends Exception {
+    /* The version used by Java's exception serialization. */
+    private static final long serialVersionUID = 1L;
+
     /**
      * Creates a message containing the rejected age.
      *
