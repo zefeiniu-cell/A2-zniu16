@@ -60,7 +60,7 @@ final class ParkMenu {
         System.out.println("1. Reception records");
         System.out.println("   Register, find or edit records. Check out guests or remove staff.");
         System.out.println("2. Attractions and queues");
-        System.out.println("   View the map, form a party, manage queues or board the Ferris wheel.");
+        System.out.println("   Manage attractions, parties, queues and Ferris wheel cabins.");
         System.out.println("3. Staff and operations");
         System.out.println("   Assign operators, inspect rides or run one or two attractions.");
         System.out.println("4. Wristbands, after dark and stamps");
@@ -126,15 +126,108 @@ final class ParkMenu {
      * Selects attractions and one or more visitors by their displayed positions.
      */
     private String attractions(ThemePark park) {
-        switch (pick("Attractions and queues", "Show the park map", "Set up a party", "Board a Ferris wheel cabin",
-                "Join a queue", "View a queue", "Leave a queue")) {
+        switch (pick("Attractions and queues", "Show the park map", "Set up a party",
+                "Board a Ferris wheel cabin", "Join a queue", "View a queue", "Leave a queue",
+                "Register a new attraction")) {
             case 1: return "map";
             case 2: return command("party", guestIds(park, Integer.MAX_VALUE, false));
             case 3: return command("cabin", guestIds(park, 4, true));
             case 4: return queueAction("queue", park);
             case 5: return command("line", venueCode(park, "Choose an attraction", null, false));
             case 6: return queueAction("leave", park);
+            case 7: return newVenue();
             default: return null;
+        }
+    }
+
+    /**
+     * Collects the fields needed to register a new ride or show.
+     *
+     * @return the registration command, or null if the form was cancelled
+     */
+    private String newVenue() {
+        String type = select("Attraction type", "Ride", "Show");
+        if (type == null) {
+            return null;
+        }
+        String code = venueText("Attraction code");
+        if (code == null) {
+            return null;
+        }
+        String name = venueText("Attraction name");
+        if (name == null) {
+            return null;
+        }
+        Integer seats = venueNumber("Seats per cycle", 1, false);
+        if (seats == null) {
+            return null;
+        }
+
+        int restriction = pick("Age limits", "No age limits", "Set age limits");
+        if (restriction == 0) {
+            return null;
+        }
+        if (restriction == 1) {
+            return command("newvenue", type, code, seats.toString(), "0",
+                    String.valueOf(Integer.MAX_VALUE), name);
+        }
+
+        Integer minimum = venueNumber("Minimum age", 0, false);
+        if (minimum == null) {
+            return null;
+        }
+        Integer maximum = venueNumber("Maximum age (Enter for no upper limit)", minimum, true);
+        return maximum == null ? null : command("newvenue", type, code, seats.toString(),
+                minimum.toString(), maximum.toString(), name);
+    }
+
+    /**
+     * Keeps a required field on screen until it has a value.
+     *
+     * @param label the field to display
+     * @return the entered text, or null if the input ended
+     */
+    private String venueText(String label) {
+        while (true) {
+            System.out.print(label + ": ");
+            if (!input.hasNextLine()) {
+                return null;
+            }
+            String value = input.nextLine().trim();
+            if (!value.isEmpty()) {
+                return value;
+            }
+            System.out.println(label + " is required.");
+        }
+    }
+
+    /**
+     * Repeats a numerical field until the value reaches its lower bound.
+     *
+     * @param label the field to display
+     * @param minimum the smallest accepted number
+     * @param allowUnbounded whether an empty value means there is no upper limit
+     * @return the number, or null if the input ended
+     */
+    private Integer venueNumber(String label, int minimum, boolean allowUnbounded) {
+        while (true) {
+            System.out.print(label + ": ");
+            if (!input.hasNextLine()) {
+                return null;
+            }
+            String value = input.nextLine().trim();
+            if (allowUnbounded && value.isEmpty()) {
+                return Integer.MAX_VALUE;
+            }
+            try {
+                int number = Integer.parseInt(value);
+                if (number >= minimum) {
+                    return number;
+                }
+            } catch (NumberFormatException exception) {
+                // Give the same prompt for non-numeric and out-of-range input.
+            }
+            System.out.println("Enter a whole number of at least " + minimum + ".");
         }
     }
 

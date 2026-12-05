@@ -94,6 +94,7 @@ public final class ParkConsole {
         switch (action) {
             case "help": showHelp(); break;
             case "map": showMap(); break;
+            case "newvenue": registerVenue(command); break;
             case "visitor": registerVisitor(guided); break;
             case "staff": registerStaff(guided); break;
             case "list": listPeople(words); break;
@@ -134,6 +135,8 @@ public final class ParkConsole {
         System.out.println("Records   | edit visitor/staff ID, remove visitor/staff ID");
         System.out.println("Guests    | band ID, party ID..., cabin ID...");
         System.out.println("Park map  | map, queue CODE ID..., line CODE, leave CODE ID");
+        System.out.println("New venue | newvenue ride/show CODE SEATS MIN MAX NAME");
+        System.out.println("For no age limits enter MIN 0 and MAX " + Integer.MAX_VALUE + ".");
         System.out.println("Staff     | assign CODE STAFF-ID, release CODE, inspect CODE start/pass/fail");
         System.out.println("Operate   | cycle CODE, parallel CODE CODE, history CODE service/age/name, report");
         System.out.println("After dark| sunset, team ID black/white, portrait ID, stamp CODE ID");
@@ -141,6 +144,33 @@ public final class ParkConsole {
         System.out.println("Files     | save [path], load [path], help, exit");
         System.out.println("Use the word party in a queue or cabin command to select every confirmed companion.");
         System.out.println("The map shows the age limits for individual attractions.");
+    }
+
+    /**
+     * Builds the selected attraction and registers it under its map code.
+     *
+     * @param command the command with the attraction name after the fixed fields
+     * @throws IllegalArgumentException if the attraction type or details are invalid
+     */
+    private void registerVenue(String command) {
+        String[] fields = command.split("\\s+", 7);
+        if (fields.length != 7) {
+            throw new IllegalArgumentException("Use newvenue ride/show CODE SEATS MIN MAX NAME.");
+        }
+        String type = fields[1];
+        String code = fields[2].toUpperCase(java.util.Locale.ROOT);
+        int seats = number(fields[3]);
+        String name = fields[6];
+        Attraction attraction;
+        if ("ride".equalsIgnoreCase(type)) {
+            attraction = new Ride(code, name, seats);
+        } else if ("show".equalsIgnoreCase(type)) {
+            attraction = new Show(code, name, seats);
+        } else {
+            throw new IllegalArgumentException("Choose Ride or Show.");
+        }
+        attraction.setAgeLimits(number(fields[4]), number(fields[5]));
+        park.registerAttraction(attraction);
     }
 
     /**
