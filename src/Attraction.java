@@ -22,6 +22,12 @@ public abstract class Attraction {
     /* The maximum number of visitors served in one cycle. */
     private final int capacityPerCycle;
 
+    /* The youngest visitor allowed to enter. */
+    private int minimumAge = 0;
+
+    /* The oldest visitor allowed to enter, or Integer.MAX_VALUE for no limit. */
+    private int maximumAge = Integer.MAX_VALUE;
+
     /* The staff member operating this attraction, if assigned. */
     private Staff operator;
 
@@ -98,6 +104,49 @@ public abstract class Attraction {
      */
     public int getCapacityPerCycle() {
         return capacityPerCycle;
+    }
+
+    /**
+     * Sets both age limits after checking that they form a valid range.
+     *
+     * @param min the youngest permitted age in years
+     * @param max the oldest permitted age, or Integer.MAX_VALUE for no upper limit
+     * @throws IllegalArgumentException if the minimum is negative or exceeds the maximum
+     */
+    public void setAgeLimits(int min, int max) {
+        if (min < 0 || max < min) {
+            throw new IllegalArgumentException("Age limits must satisfy 0 <= minimum <= maximum.");
+        }
+        minimumAge = min;
+        maximumAge = max;
+    }
+
+    /**
+     * Gets the youngest permitted age.
+     *
+     * @return the minimum age in years
+     */
+    public int getMinimumAge() {
+        return minimumAge;
+    }
+
+    /**
+     * Gets the oldest permitted age.
+     *
+     * @return the maximum age, or Integer.MAX_VALUE if there is no upper limit
+     */
+    public int getMaximumAge() {
+        return maximumAge;
+    }
+
+    /**
+     * Checks whether an age falls within both limits, including the endpoints.
+     *
+     * @param age the visitor's age in years
+     * @return true if the attraction admits a visitor of this age
+     */
+    public boolean allowsAge(int age) {
+        return age >= minimumAge && age <= maximumAge;
     }
 
     /**
