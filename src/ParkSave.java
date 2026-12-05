@@ -250,12 +250,13 @@ public final class ParkSave {
         int operatorId = operator == null ? 0 : operator.getStaffId();
         String details = code + "|" + encode(attraction.getName()) + "|"
                 + attraction.getCapacityPerCycle() + "|" + attraction.getCyclesRun() + "|" + operatorId;
+        String ages = "|" + attraction.getMinimumAge() + "|" + attraction.getMaximumAge();
         if (attraction instanceof Ride) {
             Ride ride = (Ride) attraction;
             writeLine(writer, "RIDE|" + details + "|" + ride.isInspectionInProgress()
-                    + "|" + encode(ride.getLastInspectionResult()));
+                    + "|" + encode(ride.getLastInspectionResult()) + ages);
         } else if (attraction instanceof Show) {
-            writeLine(writer, "SHOW|" + details);
+            writeLine(writer, "SHOW|" + details + ages);
         } else {
             throw new IOException("Unknown attraction type for " + code + ".");
         }
@@ -378,7 +379,12 @@ public final class ParkSave {
      * Checks the full attraction record before registering the rebuilt object.
      */
     private void readAttraction(ThemePark park, String[] fields, boolean isRide) {
-        requireFields(fields, isRide ? 8 : 6);
+        int oldFieldCount = isRide ? 8 : 6;
+        boolean hasAges = fields.length == oldFieldCount + 2;
+        if (fields.length != oldFieldCount && !hasAges) {
+            throw new IllegalArgumentException("Expected " + oldFieldCount + " or "
+                    + (oldFieldCount + 2) + " fields for " + fields[0] + ".");
+        }
         String code = fields[1];
         String name = decode(fields[2]);
         int capacity = Integer.parseInt(fields[3]);
@@ -391,6 +397,11 @@ public final class ParkSave {
             attraction = ride;
         } else {
             attraction = new Show(code, name, capacity);
+        }
+        if (hasAges) {
+            int minimum = Integer.parseInt(fields[oldFieldCount]);
+            int maximum = Integer.parseInt(fields[oldFieldCount + 1]);
+            attraction.setAgeLimits(minimum, maximum);
         }
         attraction.restoreCyclesRun(cycles);
         if (staffId != 0) {

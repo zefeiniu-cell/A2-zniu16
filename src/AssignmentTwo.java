@@ -439,6 +439,9 @@ public class AssignmentTwo {
         Ride wheel = new Ride("10-R01", "Wheel of Fortune Ferris Wheel", 4);
         Show strength = new Show("08-S01", "Strength Puppet Show", 12);
         Ride coaster = new Ride("12-R01", "Hanged Man Roller Coaster", 4);
+        // Use non-default ages on both record types so the round trip checks these fields.
+        strength.setAgeLimits(6, Integer.MAX_VALUE);
+        coaster.setAgeLimits(12, 65);
         park.registerAttraction(wheel);
         park.registerAttraction(strength);
         park.registerAttraction(coaster);
@@ -475,7 +478,7 @@ public class AssignmentTwo {
         System.out.println("Saved " + original.getAttractionId() + " | " + cycleState(original));
         System.out.println("Restored " + restored.getAttractionId() + " | " + cycleState(restored));
         printCheck("Restored " + original.getAttractionId()
-                + " details, operator, queue and history", "true",
+                + " details, age limits, operator, queue and history", "true",
                 Boolean.toString(backupDetails(original).equals(backupDetails(restored))));
     }
 
@@ -491,6 +494,7 @@ public class AssignmentTwo {
         }
         return attraction.getClass().getSimpleName() + " | " + attraction
                 + " | " + attraction.getOperator() + " | cycles " + attraction.getCyclesRun()
+                + " | ages " + attraction.getMinimumAge() + "-" + attraction.getMaximumAge()
                 + " | " + attraction.getWaitingVisitors() + " | " + attraction.getVisitHistory()
                 + inspection;
     }
