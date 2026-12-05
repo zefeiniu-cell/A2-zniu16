@@ -6,6 +6,10 @@ import java.util.Comparator;
  * @author Zefei Niu
  */
 public final class VisitorNameComparator implements Comparator<Visitor> {
+
+    /** Creates the comparison used to sort visitors by name and wristband. */
+    public VisitorNameComparator() {
+    }
     /**
      * Compares names first and uses wristband numbers to break ties.
      */

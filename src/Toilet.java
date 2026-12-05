@@ -4,10 +4,10 @@
  * @author Zefei Niu
  */
 public final class Toilet implements Inspectable {
-    /* The name shown on the park map. */
+    /** The name shown on the park map. */
     private final String name;
 
-    /* The washroom's current inspection state. */
+    /** The washroom's current inspection state. */
     private final Inspection inspection;
 
     /**

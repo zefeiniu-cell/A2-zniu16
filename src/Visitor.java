@@ -10,22 +10,22 @@ import java.util.Set;
  * @author Zefei Niu
  */
 public final class Visitor implements Comparable<Visitor> {
-    /* The number printed on both sides of the wristband. */
+    /** The number printed on both sides of the wristband. */
     private final int visitorId;
 
-    /* The visitor's registered name. */
+    /** The visitor's registered name. */
     private String name;
 
-    /* The visitor's age in completed years. */
+    /** The visitor's age in completed years. */
     private int age;
 
-    /* True when the orange side of the wristband faces out. */
+    /** True when the orange side of the wristband faces out. */
     private boolean welcomesInteraction;
 
-    /* Visitors who have left still count in the day's visit history. */
+    /** Visitors who have left still count in the day's visit history. */
     private boolean leftPark;
 
-    /* Each passport page holds at most one stamp. */
+    /** Each passport page holds at most one stamp. */
     private final Set<String> stamps = new HashSet<>();
 
     /**
@@ -33,6 +33,8 @@ public final class Visitor implements Comparable<Visitor> {
      *
      * @param visitorId a positive wristband number
      * @param name a nonblank visitor name
+     * @param age age in whole years
+     * @param welcomesInteraction whether the visitor wears the interactive side of the wristband
      * @throws InvalidAgeException if the age is negative
      */
     public Visitor(int visitorId, String name, int age, boolean welcomesInteraction)
@@ -48,6 +50,8 @@ public final class Visitor implements Comparable<Visitor> {
     /**
      * Corrects the name and age on the existing wristband record.
      *
+     * @param name name displayed in the register
+     * @param age age in whole years
      * @throws InvalidAgeException if the age is negative
      */
     void updateDetails(String name, int age) throws InvalidAgeException {
@@ -64,6 +68,8 @@ public final class Visitor implements Comparable<Visitor> {
 
     /**
      * Checks whether this wristband has left the park for the day.
+     *
+     * @return whether this visitor has checked out
      */
     boolean hasLeftPark() {
         return leftPark;
@@ -78,6 +84,8 @@ public final class Visitor implements Comparable<Visitor> {
 
     /**
      * Gets the visitor's wristband number.
+     *
+     * @return unique wristband number
      */
     public int getVisitorId() {
         return visitorId;
@@ -85,6 +93,8 @@ public final class Visitor implements Comparable<Visitor> {
 
     /**
      * Gets the visitor's registered name.
+     *
+     * @return name shown to the operator
      */
     public String getName() {
         return name;
@@ -92,6 +102,8 @@ public final class Visitor implements Comparable<Visitor> {
 
     /**
      * Gets the visitor's age in completed years.
+     *
+     * @return current age in whole years
      */
     public int getAge() {
         return age;
@@ -99,6 +111,8 @@ public final class Visitor implements Comparable<Visitor> {
 
     /**
      * Checks whether the visitor welcomes interaction.
+     *
+     * @return whether the interactive side of the wristband is active
      */
     public boolean welcomesInteraction() {
         return welcomesInteraction;
@@ -106,6 +120,8 @@ public final class Visitor implements Comparable<Visitor> {
 
     /**
      * Gets the colour facing out on the wristband.
+     *
+     * @return label for the active side of the wristband
      */
     public String getWristbandColour() {
         return welcomesInteraction ? "Pumpkin Orange" : "Moon Mist Purple";
@@ -124,6 +140,7 @@ public final class Visitor implements Comparable<Visitor> {
     /**
      * Presses a stamp on a passport page once.
      *
+     * @param page identifier of the passport page
      * @return true if the page received its first stamp
      */
     boolean collectStamp(String page) {
@@ -132,6 +149,8 @@ public final class Visitor implements Comparable<Visitor> {
 
     /**
      * Lists the passport pages stamped so far in map-code order.
+     *
+     * @return collected passport pages in display order
      */
     List<String> getStamps() {
         List<String> pages = new ArrayList<>(stamps);

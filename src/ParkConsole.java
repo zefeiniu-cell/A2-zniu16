@@ -11,31 +11,40 @@ import java.util.Scanner;
  * @author Zefei Niu
  */
 public final class ParkConsole {
-    /* Map codes with their own visitor choices. */
+    /** Map code of the Ferris wheel used by the cabin command. */
     private static final String WHEEL = "10-R01";
+    /** Map code of the bumper cars with after-dark teams. */
     private static final String CHARIOT = "07-R01";
+    /** Map code of the night voyage that opens at sunset. */
     private static final String MOON = "18-R01";
+    /** Map code of the portrait house with the invitation scene. */
     private static final String PORTRAITS = "15-R01";
+    /** Map code used to register the Hanged Man Roller Coaster. */
     private static final String COASTER = "12-R01";
 
-    /* Highest age accepted when registering a person at the desk. */
+    /** Highest age accepted when registering a person at the desk. */
     private static final int MAX_AGE = 120;
 
-    /* The day stays available between sessions without creating project files. */
-    private static final File DEFAULT_SAVE = new File(System.getProperty("java.io.tmpdir"),
-            "arcana-live.txt");
+    /* Each working directory keeps its own default backup. */
+    /** The filename used when saving or loading without a path. */
+    private static final File DEFAULT_SAVE = new File("arcana-live.txt");
 
-    /* One desk handles a single running park at a time. */
+    /** Park currently being operated at this desk. */
     private ThemePark park = new ThemePark();
+    /** Reader and writer for park backup files. */
     private final ParkSave saves = new ParkSave();
+    /** Scanner shared by the desk and its menu. */
     private final Scanner input;
+    /** Numbered menu and input prompts used by the desk. */
     private final ParkMenu menu;
 
-    /* Only guests whose current exit is still open can stamp their ride pages. */
+    /** Exit where each visitor can currently collect a stamp. */
     private final Map<Integer, String> atExit = new HashMap<>();
 
     /**
      * Sets up the venues for a new day at the desk.
+     *
+     * @param input scanner for the shared console input
      */
     ParkConsole(Scanner input) {
         this.input = input;
@@ -59,6 +68,8 @@ public final class ParkConsole {
 
     /**
      * Accepts desk commands until the user returns to the main menu.
+     *
+     * @throws InterruptedException if the calling thread is interrupted while waiting for a worker
      */
     void run() throws InterruptedException {
         System.out.println("Arcana After Dark | The Fool's Reception");
@@ -73,12 +84,14 @@ public final class ParkConsole {
                 continue;
             }
             try {
-                boolean guided = option.length() == 1 && option.charAt(0) >= '1' && option.charAt(0) <= '5';
+                boolean guided = option.length() == 1 && option.charAt(0) >= '1'
+                        && option.charAt(0) <= '5';
                 String command = menu.selectAction(option, park);
                 if (command != null) {
                     dispatch(command, guided);
                 }
-            } catch (InvalidAgeException | IllegalArgumentException | IllegalStateException exception) {
+            } catch (InvalidAgeException | IllegalArgumentException
+                    | IllegalStateException exception) {
                 System.out.println("Try again | " + exception.getMessage());
             }
         }
@@ -87,8 +100,14 @@ public final class ParkConsole {
 
     /**
      * Routes one command to the appropriate reception or operating action.
+     *
+     * @param command complete command entered at the desk
+     * @param guided whether the numbered menu supplied the command
+     * @throws InvalidAgeException if a supplied age is negative
+     * @throws InterruptedException if the calling thread is interrupted while waiting for a worker
      */
-    private void dispatch(String command, boolean guided) throws InvalidAgeException, InterruptedException {
+    private void dispatch(String command, boolean guided)
+            throws InvalidAgeException, InterruptedException {
         String[] words = command.split("\\s+");
         String action = words[0].toLowerCase(java.util.Locale.ROOT);
         switch (action) {
@@ -131,18 +150,22 @@ public final class ParkConsole {
      * Explains the input choices at the desk.
      */
     private void showHelp() {
-        System.out.println("Reception | visitor, staff, list visitors/staff, find visitor/staff ID");
+        System.out.println("Reception | visitor, staff, list visitors/staff, find"
+                + " visitor/staff ID");
         System.out.println("Records   | edit visitor/staff ID, remove visitor/staff ID");
         System.out.println("Guests    | band ID, party ID..., cabin ID...");
         System.out.println("Park map  | map, queue CODE ID..., line CODE, leave CODE ID");
         System.out.println("New venue | newvenue ride/show CODE SEATS MIN MAX NAME");
         System.out.println("For no age limits enter MIN 0 and MAX " + Integer.MAX_VALUE + ".");
-        System.out.println("Staff     | assign CODE STAFF-ID, release CODE, inspect CODE start/pass/fail");
-        System.out.println("Operate   | cycle CODE, parallel CODE CODE, history CODE service/age/name, report");
+        System.out.println("Staff     | assign CODE STAFF-ID, release CODE, inspect CODE"
+                + " start/pass/fail");
+        System.out.println("Operate   | cycle CODE, parallel CODE CODE, history CODE"
+                + " service/age/name, report");
         System.out.println("After dark| sunset, team ID black/white, portrait ID, stamp CODE ID");
         System.out.println("Passport  | press lovers ID ID, press wheel ID, book ID");
         System.out.println("Files     | save [path], load [path], help, exit");
-        System.out.println("Use the word party in a queue or cabin command to select every confirmed companion.");
+        System.out.println("Use the word party in a queue or cabin command to select every"
+                + " confirmed companion.");
         System.out.println("The map shows the age limits for individual attractions.");
     }
 
@@ -177,7 +200,8 @@ public final class ParkConsole {
      * Lists the venues actually open for simulation and the current programme.
      */
     private void showMap() {
-        System.out.println(park.isAfterSunset() ? "Programme | After dark" : "Programme | Daylight");
+        System.out.println(park.isAfterSunset()
+                ? "Programme | After dark" : "Programme | Daylight");
         System.out.println("Reception party | " + park.getParty());
         for (Attraction attraction : park.getAttractions()) {
             String status = "";
@@ -192,56 +216,59 @@ public final class ParkConsole {
 
     /**
      * Reads a real reception entry and lets the park issue its wristband.
+     *
+     * @param guided whether the numbered menu supplied the command
+     * @throws InvalidAgeException if a supplied age is negative
      */
     private void registerVisitor(boolean guided) throws InvalidAgeException {
-        String name = askRequired("Visitor name");
+        String name = menu.requiredText("Visitor name");
         if (name == null) {
             return;
         }
-        String age = askRequired("Age");
+        Integer age = menu.readNumber("Age", 0, MAX_AGE, null);
         if (age == null) {
             return;
         }
-        int years = registrationAge(age);
-        String colour = guided ? menu.wristbandColour() : askRequired("Wristband (orange/purple)");
+        String colour = guided ? menu.wristbandColour()
+                : menu.requiredText("Wristband (orange/purple)");
         if (colour == null) {
             return;
         }
         if (!"orange".equalsIgnoreCase(colour) && !"purple".equalsIgnoreCase(colour)) {
             throw new IllegalArgumentException("Enter orange or purple for the wristband.");
         }
-        park.registerVisitor(name, years, "orange".equalsIgnoreCase(colour));
+        park.registerVisitor(name, age, "orange".equalsIgnoreCase(colour));
     }
 
     /**
      * Reads a new member of staff from the desk instead of using a sample record.
+     *
+     * @param guided whether the numbered menu supplied the command
+     * @throws InvalidAgeException if a supplied age is negative
      */
     private void registerStaff(boolean guided) throws InvalidAgeException {
-        String id = askRequired("Staff number");
-        if (id == null) {
+        Integer staffNumber = menu.readNumber("Staff number", 1, Integer.MAX_VALUE, null);
+        if (staffNumber == null) {
             return;
         }
-        int staffNumber = number(id);
-        if (staffNumber <= 0) {
-            throw new IllegalArgumentException("Staff number must be positive.");
-        }
-        String name = askRequired("Staff name");
+        String name = menu.requiredText("Staff name");
         if (name == null) {
             return;
         }
-        String age = askRequired("Age");
+        Integer age = menu.readNumber("Age", 0, MAX_AGE, null);
         if (age == null) {
             return;
         }
-        int years = registrationAge(age);
-        String role = guided ? menu.badgeRole(null) : askRequired("Badge role");
+        String role = guided ? menu.badgeRole(null) : menu.requiredText("Badge role");
         if (role != null) {
-            park.registerStaff(staffNumber, name, years, role);
+            park.registerStaff(staffNumber, name, age, role);
         }
     }
 
     /**
      * Shows who is in the park or on the staff register.
+     *
+     * @param words command split into tokens
      */
     private void listPeople(String[] words) {
         String kind = argument(words, 1, "list visitors/staff");
@@ -256,6 +283,8 @@ public final class ParkConsole {
 
     /**
      * Shows a registered visitor or staff member by number.
+     *
+     * @param words command split into tokens
      */
     private void findPerson(String[] words) {
         String kind = argument(words, 1, "find visitor/staff ID");
@@ -271,40 +300,86 @@ public final class ParkConsole {
 
     /**
      * Changes the entered details, keeping any fields left blank.
+     *
+     * @param words tokens containing the record type and number
+     * @param guided whether the numbered menu supplied the command
+     * @throws InvalidAgeException if a supplied age is negative
      */
     private void editPerson(String[] words, boolean guided) throws InvalidAgeException {
         String kind = argument(words, 1, "edit visitor/staff ID");
-        String id = argument(words, 2, "edit visitor/staff ID");
-        if ("visitor".equalsIgnoreCase(kind)) {
-            Visitor guest = visitor(id);
-            String name = askEdit("Visitor name", guest.getName());
-            String age = askEdit("Age", String.valueOf(guest.getAge()));
-            if (name != null && age != null) {
-                guest.updateDetails(name, registrationAge(age));
-                System.out.println("Updated " + guest);
-            }
-        } else if ("staff".equalsIgnoreCase(kind)) {
-            Staff member = park.findStaff(number(id));
-            if (member == null) {
-                return;
-            }
-            String name = askEdit("Staff name", member.getName());
-            String age = askEdit("Age", String.valueOf(member.getAge()));
-            String role = guided ? menu.badgeRole(member.getRole()) : askEdit("Badge role", member.getRole());
-            if (name != null && age != null && role != null) {
-                if (role.isEmpty()) {
-                    throw new IllegalArgumentException("Badge role is required.");
-                }
-                member.updateDetails(name, registrationAge(age), role);
-                System.out.println("Updated " + member);
-            }
-        } else {
+        boolean editVisitor = "visitor".equalsIgnoreCase(kind);
+        if (!editVisitor && !"staff".equalsIgnoreCase(kind)) {
             throw new IllegalArgumentException("Use edit visitor ID or edit staff ID.");
+        }
+        String label = editVisitor ? "Wristband number" : "Staff number";
+        Integer id = ParkMenu.parseWholeNumber(argument(words, 2, "edit visitor/staff ID"));
+        if (id == null || id <= 0) {
+            System.out.println(label + " must be a positive whole number.");
+            id = menu.readNumber(label, 1, Integer.MAX_VALUE, null);
+        }
+        if (id == null) {
+            return;
+        }
+        if (editVisitor) {
+            editVisitorDetails(visitor(id.toString()));
+        } else {
+            Staff member = park.findStaff(id);
+            if (member != null) {
+                editStaffDetails(member, guided);
+            }
+        }
+    }
+
+    /**
+     * Reads a visitor's new details before applying them together.
+     *
+     * @param guest the active visitor
+     * @throws InvalidAgeException if the visitor rejects the submitted age
+     */
+    private void editVisitorDetails(Visitor guest) throws InvalidAgeException {
+        String name = askEdit("Visitor name", guest.getName());
+        if (name == null) {
+            return;
+        }
+        int currentAge = guest.getAge();
+        Integer age = menu.readNumber("Age [" + currentAge + "]", 0, MAX_AGE, currentAge);
+        if (age != null) {
+            guest.updateDetails(name, age);
+            System.out.println("Updated " + guest);
+        }
+    }
+
+    /**
+     * Collects all edited fields before changing a staff record.
+     *
+     * @param member the staff member to update
+     * @param guided whether to show the numbered badge choices
+     * @throws InvalidAgeException if the staff record rejects the submitted age
+     */
+    private void editStaffDetails(Staff member, boolean guided) throws InvalidAgeException {
+        String name = askEdit("Staff name", member.getName());
+        if (name == null) {
+            return;
+        }
+        int currentAge = member.getAge();
+        Integer age = menu.readNumber("Age [" + currentAge + "]", 0, MAX_AGE, currentAge);
+        if (age == null) {
+            return;
+        }
+        String role = guided ? menu.badgeRole(member.getRole())
+                : askEdit("Badge role", member.getRole());
+        if (role != null) {
+            member.updateDetails(name, age, role);
+            System.out.println("Updated " + member);
         }
     }
 
     /**
      * Shows the field's current value and keeps it when Enter is pressed.
+     *
+     * @param label label shown at the console prompt
+     * @param current existing value kept on an empty answer
+     * @return new text, the current text for an empty answer, or {@code null} at end of input
      */
     private String askEdit(String label, String current) {
         String value = ask(label + " [" + current + "]: ");
@@ -313,6 +388,8 @@ public final class ParkConsole {
 
     /**
      * Checks a visitor out or removes a staff member from the register.
+     *
+     * @param words command split into tokens
      */
     private void removePerson(String[] words) {
         String kind = argument(words, 1, "remove visitor/staff ID");
@@ -330,6 +407,8 @@ public final class ParkConsole {
 
     /**
      * Confirms the party after resolving every wristband entered at the desk.
+     *
+     * @param words command split into tokens
      */
     private void confirmParty(String[] words) {
         park.setParty(guests(words, 1, "party ID..."));
@@ -338,6 +417,11 @@ public final class ParkConsole {
 
     /**
      * Resolves a list of wristbands, or all members of the current party.
+     *
+     * @param words command split into tokens
+     * @param start index of the first wristband token
+     * @param usage usage text shown when an argument is missing
+     * @return selected visitors in the order they were requested
      */
     private List<Visitor> guests(String[] words, int start, String usage) {
         String selection = argument(words, start, usage);
@@ -364,6 +448,9 @@ public final class ParkConsole {
 
     /**
      * Checks the whole selection before admitting anyone to a waiting line.
+     *
+     * @param attraction attraction the selected guests want to enter
+     * @param selected visitors selected for the operation
      */
     private void joinLine(Attraction attraction, List<Visitor> selected) {
         checkMoonSchedule(attraction);
@@ -388,6 +475,8 @@ public final class ParkConsole {
 
     /**
      * Lets a visitor leave the line and shows who is still waiting.
+     *
+     * @param words command split into tokens
      */
     private void leaveLine(String[] words) {
         Attraction venue = attraction(argument(words, 1, "leave CODE ID"));
@@ -402,6 +491,8 @@ public final class ParkConsole {
 
     /**
      * Operates one chosen Ferris wheel cabin without moving a party ahead of the line.
+     *
+     * @param selected visitors selected for the operation
      */
     private void boardCabin(List<Visitor> selected) {
         Ride wheel = (Ride) attraction(WHEEL);
@@ -409,8 +500,10 @@ public final class ParkConsole {
             throw new IllegalArgumentException("A cabin holds up to " + wheel.getCapacityPerCycle()
                     + ". Use a separate cabin command for each group.");
         }
-        if (wheel.getOperator() == null || !wheel.isOpen() || !wheel.getWaitingVisitors().isEmpty()) {
-            throw new IllegalStateException("A private cabin needs an open wheel with an operator and a clear line.");
+        if (wheel.getOperator() == null || !wheel.isOpen()
+                || !wheel.getWaitingVisitors().isEmpty()) {
+            throw new IllegalStateException(
+                    "A private cabin needs an open wheel with an operator and a clear line.");
         }
         joinLine(wheel, selected);
         operate(wheel);
@@ -419,6 +512,8 @@ public final class ParkConsole {
 
     /**
      * Gives an attraction to a member of staff found in the register.
+     *
+     * @param words command split into tokens
      */
     private void assignOperator(String[] words) {
         Attraction venue = attraction(argument(words, 1, "assign CODE STAFF-ID"));
@@ -430,12 +525,15 @@ public final class ParkConsole {
 
     /**
      * Changes a ride's inspection state through the existing inspection contract.
+     *
+     * @param words command split into tokens
      */
     private void inspectRide(String[] words) {
         Attraction venue = attraction(argument(words, 1, "inspect CODE start/pass/fail"));
         String result = argument(words, 2, "inspect CODE start/pass/fail");
         if (!(venue instanceof Inspectable)) {
-            throw new IllegalArgumentException(venue.getName() + " does not take ride inspections.");
+            throw new IllegalArgumentException(venue.getName()
+                    + " does not take ride inspections.");
         }
         Inspectable inspectable = (Inspectable) venue;
         if ("start".equalsIgnoreCase(result)) {
@@ -449,6 +547,8 @@ public final class ParkConsole {
 
     /**
      * Runs one chosen attraction and opens its exit after the cycle.
+     *
+     * @param attraction attraction to run for one cycle
      */
     private void operate(Attraction attraction) {
         prepareCycle(attraction);
@@ -460,6 +560,9 @@ public final class ParkConsole {
 
     /**
      * Starts two chosen venues and waits for both before opening their exits.
+     *
+     * @param words command split into tokens
+     * @throws InterruptedException if the calling thread is interrupted while waiting for a worker
      */
     private void operateTogether(String[] words) throws InterruptedException {
         Attraction first = attraction(argument(words, 1, "parallel CODE CODE"));
@@ -469,7 +572,8 @@ public final class ParkConsole {
         }
         Staff operator = first.getOperator();
         if (operator != null && operator.equals(second.getOperator())) {
-            throw new IllegalStateException("Assign a different operator before running both attractions.");
+            throw new IllegalStateException(
+                    "Assign a different operator before running both attractions.");
         }
         prepareCycle(first);
         prepareCycle(second);
@@ -495,6 +599,8 @@ public final class ParkConsole {
 
     /**
      * Checks programme and Chariot choices before changing a waiting line.
+     *
+     * @param attraction attraction about to run
      */
     private void prepareCycle(Attraction attraction) {
         checkMoonSchedule(attraction);
@@ -549,6 +655,9 @@ public final class ParkConsole {
 
     /**
      * Shows the current guests eligible for exit stamps or the portrait scene.
+     *
+     * @param attraction attraction that just completed a cycle
+     * @param oldVisits number of visits before the cycle ran
      */
     private void openExit(Attraction attraction, int oldVisits) {
         String code = attraction.getAttractionId();
@@ -558,7 +667,8 @@ public final class ParkConsole {
             int id = guest.getVisitorId();
             atExit.put(id, code);
             if (CHARIOT.equals(code) && park.isAfterSunset()) {
-                System.out.println("Chariot | wristband " + id + " raced for " + park.getChariotTeam(id));
+                System.out.println("Chariot | wristband " + id + " raced for "
+                        + park.getChariotTeam(id));
             }
             if (PORTRAITS.equals(code) && guest.welcomesInteraction()) {
                 System.out.println("Portrait invitation | wristband " + id
@@ -572,6 +682,8 @@ public final class ParkConsole {
 
     /**
      * Shows a venue's recorded visits in the requested order.
+     *
+     * @param words command split into tokens
      */
     private void showHistory(String[] words) {
         Attraction venue = attraction(argument(words, 1, "history CODE service/age/name"));
@@ -583,7 +695,8 @@ public final class ParkConsole {
         } else if ("service".equalsIgnoreCase(order)) {
             venue.displayVisitHistory();
         } else {
-            throw new IllegalArgumentException("Choose service, age or name for the history order.");
+            throw new IllegalArgumentException(
+                    "Choose service, age or name for the history order.");
         }
     }
 
@@ -592,43 +705,56 @@ public final class ParkConsole {
      */
     private void lightThePark() {
         park.beginSunset();
-        System.out.println("The wheel lights up. Chariot raises its black and white flags. Moon Night Voyage boards.");
+        System.out.println("The wheel lights up. Chariot raises its black and white flags."
+                + " Moon Night Voyage boards.");
     }
 
     /**
      * Keeps the Moon closed until the lighting cue.
+     *
+     * @param attraction attraction whose operating schedule is being checked
      */
     private void checkMoonSchedule(Attraction attraction) {
         if (MOON.equals(attraction.getAttractionId()) && !park.isAfterSunset()) {
-            throw new IllegalStateException("Moon Night Voyage boards after the sunset lighting cue.");
+            throw new IllegalStateException(
+                    "Moon Night Voyage boards after the sunset lighting cue.");
         }
     }
 
     /**
      * Records one person's team choice for Chariot.
+     *
+     * @param words command split into tokens
      */
     private void chooseTeam(String[] words) {
         Visitor guest = visitor(argument(words, 1, "team ID black/white"));
-        String choice = argument(words, 2, "team ID black/white").toLowerCase(java.util.Locale.ROOT);
+        String choice = argument(words, 2,
+                "team ID black/white").toLowerCase(java.util.Locale.ROOT);
         park.chooseChariotTeam(guest, choice);
         System.out.println("Wristband " + guest.getVisitorId() + " chose the " + choice + " team.");
     }
 
     /**
      * Accepts an orange wristband visitor's invitation after the portrait walkthrough.
+     *
+     * @param words command split into tokens
      */
     private void poseForPortrait(String[] words) {
         Visitor guest = visitor(argument(words, 1, "portrait ID"));
         checkExit(PORTRAITS, guest);
         if (guest.welcomesInteraction()) {
-            System.out.println("Wristband " + guest.getVisitorId() + " steps into the empty portrait frame.");
+            System.out.println("Wristband " + guest.getVisitorId()
+                    + " steps into the empty portrait frame.");
         } else {
-            System.out.println("The portrait lets wristband " + guest.getVisitorId() + " pass in peace.");
+            System.out.println("The portrait lets wristband " + guest.getVisitorId()
+                    + " pass in peace.");
         }
     }
 
     /**
      * Stamps a page while the selected visitor is still at that attraction's exit.
+     *
+     * @param words command split into tokens
      */
     private void stampAtExit(String[] words) {
         String code = attraction(argument(words, 1, "stamp CODE ID")).getAttractionId();
@@ -639,6 +765,8 @@ public final class ParkConsole {
 
     /**
      * Handles the separate Lovers and brass handwheel stamp stations.
+     *
+     * @param words command split into tokens
      */
     private void pressAtStation(String[] words) {
         String station = argument(words, 1, "press lovers/wheel ID [ID]");
@@ -662,6 +790,9 @@ public final class ParkConsole {
 
     /**
      * Reveals a stamp after its page is pressed for the first time.
+     *
+     * @param guest visitor receiving the stamp
+     * @param page identifier of the passport page
      */
     private void pressStamp(Visitor guest, String page) {
         boolean stamped = guest.collectStamp(page);
@@ -671,6 +802,9 @@ public final class ParkConsole {
 
     /**
      * Describes the picture hidden in the stamp die.
+     *
+     * @param page identifier of the passport page
+     * @return message describing the image for this passport page
      */
     private String stampImage(String page) {
         switch (page) {
@@ -685,6 +819,9 @@ public final class ParkConsole {
 
     /**
      * Checks that this visitor finished the relevant ride and is still at its exit.
+     *
+     * @param code map code of the attraction
+     * @param visitor visitor identified by their wristband
      */
     private void checkExit(String code, Visitor visitor) {
         if (!code.equals(atExit.get(visitor.getVisitorId()))) {
@@ -695,14 +832,19 @@ public final class ParkConsole {
 
     /**
      * Shows the visitor's collected pages, leaving unstamped pages a surprise.
+     *
+     * @param words command split into tokens
      */
     private void showPassport(String[] words) {
         Visitor guest = registeredVisitor(argument(words, 1, "book ID"));
-        System.out.println("Passport " + guest.getVisitorId() + " | stamped pages " + guest.getStamps());
+        System.out.println("Passport " + guest.getVisitorId() + " | stamped pages "
+                + guest.getStamps());
     }
 
     /**
      * Switches to a loaded park only after the backup was read successfully.
+     *
+     * @param path file to restore the park from
      */
     private void restore(File path) {
         ThemePark loaded = saves.load(path);
@@ -715,6 +857,9 @@ public final class ParkConsole {
 
     /**
      * Gets an explicit backup path or the live desk's default location.
+     *
+     * @param command complete command entered at the desk
+     * @return requested file, or the default backup when the path is omitted
      */
     private File backupPath(String command) {
         String[] parts = command.split("\\s+", 2);
@@ -730,6 +875,9 @@ public final class ParkConsole {
 
     /**
      * Finds an attraction using its printed code.
+     *
+     * @param code map code of the attraction
+     * @return registered attraction matching the supplied map code
      */
     private Attraction attraction(String code) {
         Attraction attraction = park.findAttraction(code.toUpperCase(java.util.Locale.ROOT));
@@ -741,6 +889,9 @@ public final class ParkConsole {
 
     /**
      * Finds a visitor who can still take part in park activities.
+     *
+     * @param id text of the wristband number to look up
+     * @return registered visitor who is still in the park
      */
     private Visitor visitor(String id) {
         Visitor visitor = registeredVisitor(id);
@@ -752,17 +903,24 @@ public final class ParkConsole {
 
     /**
      * Looks up a wristband, including visitors who have already checked out.
+     *
+     * @param id wristband number to look up
+     * @return visitor record matching the supplied wristband number
      */
     private Visitor registeredVisitor(String id) {
         Visitor visitor = park.findVisitor(number(id));
         if (visitor == null) {
-            throw new IllegalArgumentException("Register this visitor before using their wristband.");
+            throw new IllegalArgumentException(
+                    "Register this visitor before using their wristband.");
         }
         return visitor;
     }
 
     /**
      * Reads the next line, returning null when the input has ended.
+     *
+     * @param prompt prompt shown to the operator
+     * @return trimmed input line, or {@code null} at end of input
      */
     private String ask(String prompt) {
         System.out.print(prompt);
@@ -770,29 +928,12 @@ public final class ParkConsole {
     }
 
     /**
-     * Stops a new registration when a required field is left blank.
-     */
-    private String askRequired(String label) {
-        String answer = ask(label + ": ");
-        if ("".equals(answer)) {
-            throw new IllegalArgumentException(label + " is required.");
-        }
-        return answer;
-    }
-
-    /**
-     * Reads a whole age within the reception desk's accepted range.
-     */
-    private int registrationAge(String text) {
-        int age = number(text);
-        if (age < 0 || age > MAX_AGE) {
-            throw new IllegalArgumentException("Enter an age from 0 to " + MAX_AGE + ".");
-        }
-        return age;
-    }
-
-    /**
      * Checks that the command includes the given argument.
+     *
+     * @param words command split into tokens
+     * @param index position of the required token
+     * @param usage usage text shown when an argument is missing
+     * @return token at the requested position
      */
     private String argument(String[] words, int index, String usage) {
         if (index >= words.length) {
@@ -803,12 +944,15 @@ public final class ParkConsole {
 
     /**
      * Parses a whole number and reports mistyped input at the desk.
+     *
+     * @param text text expected to contain an integer
+     * @return integer parsed from the text
      */
     private int number(String text) {
-        try {
-            return Integer.parseInt(text);
-        } catch (NumberFormatException exception) {
+        Integer value = ParkMenu.parseWholeNumber(text);
+        if (value == null) {
             throw new IllegalArgumentException("Enter a whole number for " + text + ".");
         }
+        return value;
     }
 }

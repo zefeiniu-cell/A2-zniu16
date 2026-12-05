@@ -4,7 +4,7 @@
  * @author Zefei Niu
  */
 final class AttendanceCounter {
-    /* This is the total shared by all attraction workers in the demonstration. */
+    /** This is the total shared by all attraction workers in the demonstration. */
     private long total;
 
     /**
@@ -33,6 +33,8 @@ final class AttendanceCounter {
 
     /**
      * Reads the current park total.
+     *
+     * @return total number of visits added by the completed cycles
      */
     synchronized long getTotal() {
         return total;

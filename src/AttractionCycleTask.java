@@ -4,18 +4,22 @@
  * @author Zefei Niu
  */
 final class AttractionCycleTask implements Runnable {
-    /* The attraction assigned to this worker. */
+    /** The attraction assigned to this worker. */
     private final Attraction attraction;
 
-    /* The same tally is passed to every worker. */
+    /** The same tally is passed to every worker. */
     private final AttendanceCounter attendance;
 
-    /* After join() returns, the caller can see both values written by the worker. */
+    /** Number served, or the refusal result before a successful cycle. */
     private int served = Attraction.CYCLE_REFUSED;
+    /** Whether the worker reached the end of its cycle task. */
     private boolean finished;
 
     /**
      * Assigns the cycle and the total it will update.
+     *
+     * @param attraction attraction being handled
+     * @param attendance counter shared by the workers
      */
     AttractionCycleTask(Attraction attraction, AttendanceCounter attendance) {
         this.attraction = attraction;
@@ -38,6 +42,8 @@ final class AttractionCycleTask implements Runnable {
 
     /**
      * Reports whether the attraction returned from its cycle attempt.
+     *
+     * @return whether the task reached the end of its run
      */
     boolean isFinished() {
         return finished;

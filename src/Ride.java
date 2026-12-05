@@ -4,7 +4,7 @@
  * @author Zefei Niu
  */
 public final class Ride extends Attraction implements Inspectable {
-    /* The ride's current inspection state. */
+    /** The ride's current inspection state. */
     private final Inspection inspection;
 
     /**
@@ -69,6 +69,8 @@ public final class Ride extends Attraction implements Inspectable {
 
     /**
      * Reports whether an inspection was still in progress at the time of a backup.
+     *
+     * @return whether the ride is under inspection
      */
     boolean isInspectionInProgress() {
         return inspection.isInProgress();
@@ -76,6 +78,9 @@ public final class Ride extends Attraction implements Inspectable {
 
     /**
      * Restores the inspection state before the ride can take another cycle.
+     *
+     * @param inProgress whether an inspection had started
+     * @param result last recorded inspection result
      */
     void restoreInspection(boolean inProgress, String result) {
         inspection.restore(inProgress, result);

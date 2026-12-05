@@ -10,34 +10,34 @@ import java.util.Queue;
  * @author Zefei Niu
  */
 public abstract class Attraction {
-    /* A refused cycle has no served count. A completed empty show returns zero. */
+    /** A refused cycle has no served count. A completed empty show returns zero. */
     static final int CYCLE_REFUSED = -1;
 
-    /* The code used to find the attraction on the park map. */
+    /** The code used to find the attraction on the park map. */
     private final String attractionId;
 
-    /* The name shown to visitors. */
+    /** The name shown to visitors. */
     private final String name;
 
-    /* The maximum number of visitors served in one cycle. */
+    /** The maximum number of visitors served in one cycle. */
     private final int capacityPerCycle;
 
-    /* The youngest visitor allowed to enter. */
+    /** The youngest visitor allowed to enter. */
     private int minimumAge = 0;
 
-    /* The oldest visitor allowed to enter, or Integer.MAX_VALUE for no limit. */
+    /** The oldest visitor allowed to enter, or Integer.MAX_VALUE for no limit. */
     private int maximumAge = Integer.MAX_VALUE;
 
-    /* The staff member operating this attraction, if assigned. */
+    /** The staff member operating this attraction, if assigned. */
     private Staff operator;
 
-    /* The line grows as visitors arrive, regardless of the seats per cycle. */
+    /** The line grows as visitors arrive, regardless of the seats per cycle. */
     private final Queue<Visitor> waitingVisitors = new LinkedList<>();
 
-    /* A returning visitor leaves another entry in the order they were served. */
+    /** A returning visitor leaves another entry in the order they were served. */
     private final List<Visitor> visitHistory = new ArrayList<>();
 
-    /* Completed cycles count even when a show runs to an empty house. */
+    /** Completed cycles count even when a show runs to an empty house. */
     private int cyclesRun;
 
     /**
@@ -66,6 +66,10 @@ public abstract class Attraction {
 
     /**
      * Checks the card number, attraction type and sequence in a map code.
+     *
+     * @param id map code being checked
+     * @param typeCode type letter required in the map code
+     * @return whether the code has a valid map format and the required type letter
      */
     private static boolean isValidId(String id, char typeCode) {
         if (id == null || id.length() != 6 || id.charAt(2) != '-'
@@ -80,6 +84,9 @@ public abstract class Attraction {
 
     /**
      * Checks for a decimal digit used on the map.
+     *
+     * @param character character to test
+     * @return whether the character is an ASCII decimal digit
      */
     private static boolean isDigit(char character) {
         return character >= '0' && character <= '9';
@@ -87,6 +94,8 @@ public abstract class Attraction {
 
     /**
      * Gets the attraction's map code.
+     *
+     * @return the attraction map code
      */
     public String getAttractionId() {
         return attractionId;
@@ -94,6 +103,8 @@ public abstract class Attraction {
 
     /**
      * Gets the name shown on the map.
+     *
+     * @return name shown to the operator
      */
     public String getName() {
         return name;
@@ -101,6 +112,8 @@ public abstract class Attraction {
 
     /**
      * Gets the number of seats available per cycle.
+     *
+     * @return maximum number of visitors served in a single cycle
      */
     public int getCapacityPerCycle() {
         return capacityPerCycle;
@@ -186,6 +199,8 @@ public abstract class Attraction {
 
     /**
      * Adds a visitor to the back of the line and reports who joined.
+     *
+     * @param visitor visitor identified by their wristband
      */
     public void addVisitorToQueue(Visitor visitor) {
         if (visitor == null) {
@@ -204,13 +219,15 @@ public abstract class Attraction {
     /**
      * Takes a visitor out of the line without serving them.
      *
+     * @param visitor visitor identified by their wristband
      * @return true if the visitor had a place in the line
      */
     boolean removeWaitingVisitor(Visitor visitor) {
         if (!waitingVisitors.removeAll(Collections.singletonList(visitor))) {
             return false;
         }
-        System.out.println("Visitor " + visitor.getVisitorId() + " left the line for " + name + ".");
+        System.out.println("Visitor " + visitor.getVisitorId() + " left the line for " + name
+                + ".");
         return true;
     }
 
@@ -242,6 +259,8 @@ public abstract class Attraction {
 
     /**
      * Gets a copy of the line in arrival order.
+     *
+     * @return copy of the current waiting line in arrival order
      */
     public List<Visitor> getWaitingVisitors() {
         // Copy the list so a report cannot move anyone out of the line.
@@ -250,6 +269,8 @@ public abstract class Attraction {
 
     /**
      * Checks whether anyone is waiting to be served.
+     *
+     * @return whether someone is waiting to enter
      */
     protected final boolean hasWaitingVisitors() {
         return !waitingVisitors.isEmpty();
@@ -257,6 +278,8 @@ public abstract class Attraction {
 
     /**
      * Records one completed visit and reports who was served.
+     *
+     * @param visitor visitor identified by their wristband
      */
     public void recordVisit(Visitor visitor) {
         if (visitor == null) {
@@ -270,6 +293,9 @@ public abstract class Attraction {
 
     /**
      * Checks the history for a visitor using their wristband number.
+     *
+     * @param visitor visitor identified by their wristband
+     * @return whether the wristband appears in the visit history
      */
     public boolean hasVisited(Visitor visitor) {
         if (visitor == null) {
@@ -288,6 +314,8 @@ public abstract class Attraction {
 
     /**
      * Reports the number of completed visits, including return visits.
+     *
+     * @return number of recorded visits, including repeat visits
      */
     public int getVisitCount() {
         int count = visitHistory.size();
@@ -297,6 +325,8 @@ public abstract class Attraction {
 
     /**
      * Gets a copy of the history in the order visitors were served.
+     *
+     * @return copy of the visit records in service order
      */
     public List<Visitor> getVisitHistory() {
         return new ArrayList<>(visitHistory);
@@ -335,6 +365,9 @@ public abstract class Attraction {
 
     /**
      * Prints each entry in the supplied order, or reports an empty history.
+     *
+     * @param order label describing the sort order
+     * @param visits records in the order they will be displayed
      */
     private void printVisitHistory(String order, List<Visitor> visits) {
         System.out.println(name + " visit history " + order + " (" + visits.size() + "):");
@@ -348,6 +381,8 @@ public abstract class Attraction {
 
     /**
      * Gets the number of cycles completed today.
+     *
+     * @return number of cycles completed so far
      */
     public int getCyclesRun() {
         return cyclesRun;

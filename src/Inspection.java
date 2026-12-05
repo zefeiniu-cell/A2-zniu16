@@ -4,20 +4,22 @@
  * @author Zefei Niu
  */
 final class Inspection {
-    /* The result that keeps a facility closed. */
+    /** The result that keeps a facility closed. */
     private static final String FAILED = "Failed";
 
-    /* The facility named in the log. */
+    /** The facility named in the log. */
     private final String facilityName;
 
-    /* True between the start and end of a check. */
+    /** True between the start and end of a check. */
     private boolean inProgress;
 
-    /* The result stays available until the next check finishes. */
+    /** The result stays available until the next check finishes. */
     private String lastResult = "Not yet inspected";
 
     /**
      * Keeps inspection state for one facility.
+     *
+     * @param facilityName facility name printed in inspection messages
      */
     Inspection(String facilityName) {
         this.facilityName = facilityName;
@@ -25,6 +27,8 @@ final class Inspection {
 
     /**
      * Checks whether visitors can use the facility.
+     *
+     * @return whether the facility is currently open
      */
     boolean isOpen() {
         return !inProgress && !FAILED.equals(lastResult);
@@ -32,6 +36,8 @@ final class Inspection {
 
     /**
      * Gets the last completed result.
+     *
+     * @return last recorded inspection result
      */
     String getLastResult() {
         return lastResult;
@@ -39,6 +45,8 @@ final class Inspection {
 
     /**
      * Checks whether an inspector has started a check that is still underway.
+     *
+     * @return whether an inspection is underway
      */
     boolean isInProgress() {
         return inProgress;
@@ -46,6 +54,9 @@ final class Inspection {
 
     /**
      * Restores the last result and whether a new check was underway.
+     *
+     * @param checking whether an inspection is in progress
+     * @param result last recorded inspection result
      */
     void restore(boolean checking, String result) {
         if (!"Not yet inspected".equals(result) && !"Passed".equals(result)
@@ -69,6 +80,8 @@ final class Inspection {
 
     /**
      * Records the outcome and reports whether the facility can reopen.
+     *
+     * @param passed whether the inspection passed
      */
     void finish(boolean passed) {
         if (!inProgress) {

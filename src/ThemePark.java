@@ -12,33 +12,38 @@ import java.util.Set;
  * @author Zefei Niu
  */
 public final class ThemePark {
-    /* The first wristband number issued on a new day. */
+
+    /** Creates an empty park with wristband numbering ready to start. */
+    public ThemePark() {
+    }
+    /** The first wristband number issued on a new day. */
     static final int FIRST_VISITOR_ID = 1001;
 
-    /* The same card can appear on several attractions, but each full map code is unique. */
+    /** The same card can appear on several attractions, but each full map code is unique. */
     private final Map<String, Attraction> attractions = new HashMap<>();
 
-    /* Each visitor has one record, even when they appear in several visit histories. */
+    /** Each visitor has one record, even when they appear in several visit histories. */
     private final Map<Integer, Visitor> visitors = new HashMap<>();
 
-    /* Staff numbers belong to a separate register from wristband numbers. */
+    /** Staff numbers belong to a separate register from wristband numbers. */
     private final Map<Integer, Staff> staff = new HashMap<>();
 
-    /* The next number available at reception. */
+    /** The next number available at reception. */
     private long nextVisitorId = FIRST_VISITOR_ID;
 
-    /* The companions selected at the reception desk. */
+    /** The companions selected at the reception desk. */
     private final List<Integer> party = new ArrayList<>();
 
-    /* Each wristband's selected side for Chariot's special rounds. */
+    /** Each wristband's selected side for Chariot's special rounds. */
     private final Map<Integer, String> chariotTeams = new HashMap<>();
 
-    /* The lighting cue for Chariot and the Moon's first sailing. */
+    /** The lighting cue for Chariot and the Moon's first sailing. */
     private boolean afterSunset;
 
     /**
      * Adds an attraction under its map code and protects any existing entry.
      *
+     * @param attraction attraction to add to the map
      * @return true if the attraction was registered
      */
     public boolean registerAttraction(Attraction attraction) {
@@ -59,6 +64,7 @@ public final class ThemePark {
     /**
      * Looks up an attraction directly by the code on the park map.
      *
+     * @param code map code of the attraction
      * @return the registered attraction, or null if the code is unknown
      */
     public Attraction findAttraction(String code) {
@@ -75,6 +81,9 @@ public final class ThemePark {
      * Creates a reception record and issues the next available wristband.
      *
      * @param name a nonblank visitor name
+     * @param age age in whole years
+     * @param welcomesInteraction whether the visitor wears the interactive side of the wristband
+     * @return newly registered visitor with an assigned wristband number
      * @throws InvalidAgeException if the age is negative
      */
     public Visitor registerVisitor(String name, int age, boolean welcomesInteraction)
@@ -92,6 +101,7 @@ public final class ThemePark {
     /**
      * Looks up a reception record by wristband number.
      *
+     * @param visitorId visitor wristband number
      * @return the registered visitor, or null if the number is unknown
      */
     public Visitor findVisitor(int visitorId) {
@@ -99,7 +109,8 @@ public final class ThemePark {
         if (visitor == null) {
             System.out.println("No visitor found for wristband " + visitorId + ".");
         } else {
-            System.out.println("Found " + visitor + (visitor.hasLeftPark() ? " | left the park" : ""));
+            System.out.println("Found " + visitor + (visitor.hasLeftPark()
+                    ? " | left the park" : ""));
         }
         return visitor;
     }
@@ -124,6 +135,7 @@ public final class ThemePark {
     /**
      * Checks out a visitor without losing their passport or completed visits.
      *
+     * @param id wristband number of the departing visitor
      * @return true if the visitor checked out
      */
     boolean checkOutVisitor(int id) {
@@ -149,6 +161,7 @@ public final class ThemePark {
      *
      * @param staffId a positive staff number
      * @param name a nonblank staff name
+     * @param age age in whole years
      * @param role a nonblank badge role
      * @return the new staff member, or null if the number is already registered
      * @throws InvalidAgeException if the age is negative
@@ -168,6 +181,7 @@ public final class ThemePark {
     /**
      * Looks up a staff member by their badge number.
      *
+     * @param staffId staff number used in the register
      * @return the registered staff member, or null if the number is unknown
      */
     public Staff findStaff(int staffId) {
@@ -194,6 +208,8 @@ public final class ThemePark {
 
     /**
      * Removes a staff member after they have handed over their attraction.
+     *
+     * @param id number of the staff member to remove
      */
     void removeStaff(int id) {
         Staff member = findStaff(id);
@@ -211,18 +227,26 @@ public final class ThemePark {
 
     /**
      * Assigns a live operator once they are free to work at the attraction.
+     *
+     * @param attraction attraction receiving the operator
+     * @param operator staff member assigned to run the attraction
      */
     void assignOperator(Attraction attraction, Staff operator) {
         Attraction assigned = otherAssignment(operator, attraction);
         if (assigned != null) {
             throw new IllegalStateException("Staff " + operator.getStaffId()
-                    + " is already assigned to " + assigned.getAttractionId() + ". Release it first.");
+                    + " is already assigned to " + assigned.getAttractionId()
+                        + ". Release it first.");
         }
         attraction.assignOperator(operator);
     }
 
     /**
      * Finds a staff assignment, ignoring the attraction being assigned if supplied.
+     *
+     * @param member staff member to look up
+     * @param current attraction to exclude from the search
+     * @return another attraction where the employee is assigned, or {@code null}
      */
     private Attraction otherAssignment(Staff member, Attraction current) {
         for (Attraction attraction : getAttractions()) {
@@ -235,6 +259,8 @@ public final class ThemePark {
 
     /**
      * Lists the registered attractions in map-code order for reports and backups.
+     *
+     * @return registered attractions in map-code order
      */
     List<Attraction> getAttractions() {
         List<String> codes = new ArrayList<>(attractions.keySet());
@@ -248,6 +274,8 @@ public final class ThemePark {
 
     /**
      * Copies the reception register for a backup.
+     *
+     * @return registered visitors in wristband-number order
      */
     List<Visitor> getVisitors() {
         return new ArrayList<>(visitors.values());
@@ -255,6 +283,8 @@ public final class ThemePark {
 
     /**
      * Copies the staff register for a backup.
+     *
+     * @return registered staff in staff-number order
      */
     List<Staff> getStaffMembers() {
         return new ArrayList<>(staff.values());
@@ -262,6 +292,8 @@ public final class ThemePark {
 
     /**
      * Gets the next wristband number for a backup.
+     *
+     * @return number to assign to the next registered visitor
      */
     long getNextVisitorId() {
         return nextVisitorId;
@@ -269,6 +301,8 @@ public final class ThemePark {
 
     /**
      * Restores a visitor with the number already printed on their wristband.
+     *
+     * @param visitor visitor identified by their wristband
      */
     void restoreVisitor(Visitor visitor) {
         int id = visitor.getVisitorId();
@@ -281,6 +315,8 @@ public final class ThemePark {
 
     /**
      * Restores the reception counter after the saved visitor records have been loaded.
+     *
+     * @param nextId next wristband number stored in the backup
      */
     void restoreNextVisitorId(long nextId) {
         if (nextId < nextVisitorId || nextId > (long) Integer.MAX_VALUE + 1) {
@@ -291,6 +327,8 @@ public final class ThemePark {
 
     /**
      * Counts the distinct visitors who have been served across the park.
+     *
+     * @return number of different wristbands in the visit histories
      */
     public int getDistinctVisitorCount() {
         Set<Visitor> admitted = new HashSet<>();
@@ -319,6 +357,8 @@ public final class ThemePark {
 
     /**
      * Confirms the party at reception in the order entered.
+     *
+     * @param members visitors who form the confirmed party
      */
     void setParty(List<Visitor> members) {
         List<Integer> ids = new ArrayList<>();
@@ -335,6 +375,8 @@ public final class ThemePark {
 
     /**
      * Copies the party's wristband numbers for route choices and backups.
+     *
+     * @return copy of the confirmed party as wristband numbers
      */
     List<Integer> getParty() {
         return new ArrayList<>(party);
@@ -349,6 +391,8 @@ public final class ThemePark {
 
     /**
      * Checks if the programme has reached sunset.
+     *
+     * @return whether the sunset programme has started
      */
     boolean isAfterSunset() {
         return afterSunset;
@@ -356,10 +400,14 @@ public final class ThemePark {
 
     /**
      * Saves a visitor's choice for the black and white rounds.
+     *
+     * @param visitor visitor identified by their wristband
+     * @param side chosen team colour
      */
     void chooseChariotTeam(Visitor visitor, String side) {
         if (visitor.hasLeftPark()) {
-            throw new IllegalArgumentException("Wristband " + visitor.getVisitorId() + " has left the park.");
+            throw new IllegalArgumentException("Wristband " + visitor.getVisitorId()
+                    + " has left the park.");
         }
         if (!afterSunset) {
             throw new IllegalStateException("Team rounds start after sunset.");
@@ -372,6 +420,9 @@ public final class ThemePark {
 
     /**
      * Gets a wristband's chosen side, or null before the choice has been made.
+     *
+     * @param visitorId visitor wristband number
+     * @return chosen team for the wristband, or {@code null} if no team was chosen
      */
     String getChariotTeam(int visitorId) {
         return chariotTeams.get(visitorId);

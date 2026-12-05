@@ -19,9 +19,15 @@ import java.util.Map;
  * @author Zefei Niu
  */
 public final class ParkSave {
+
+    /** Creates a reader and writer for park backups. */
+    public ParkSave() {
+    }
     /**
      * Writes the park to a temporary file and replaces the backup after writing succeeds.
      *
+     * @param park park whose records are being used
+     * @param file destination for the backup
      * @return true if the backup was saved
      */
     public boolean save(ThemePark park, File file) {
@@ -57,6 +63,10 @@ public final class ParkSave {
 
     /**
      * Keeps the previous backup available until the completed file is in place.
+     *
+     * @param temporary file containing the completed new backup
+     * @param destination normal backup file path
+     * @throws IOException if the file operation fails
      */
     private void replaceBackup(File temporary, File destination) throws IOException {
         File previous = null;
@@ -69,7 +79,8 @@ public final class ParkSave {
         }
         if (!temporary.renameTo(destination)) {
             if (previous != null && !previous.renameTo(destination)) {
-                throw new IOException("Could not restore the previous backup. It is at " + previous + ".");
+                throw new IOException("Could not restore the previous backup. It is at " + previous
+                        + ".");
             }
             throw new IOException("Could not put the completed backup in place.");
         }
@@ -80,6 +91,10 @@ public final class ParkSave {
 
     /**
      * Opens a UTF-8 text file for reading one record at a time.
+     *
+     * @param file backup file to open
+     * @return reader that decodes the file as UTF-8
+     * @throws IOException if the file operation fails
      */
     static BufferedReader openReader(File file) throws IOException {
         return new BufferedReader(new FileReader(file, StandardCharsets.UTF_8));
@@ -87,6 +102,10 @@ public final class ParkSave {
 
     /**
      * Opens a UTF-8 text file for writing records.
+     *
+     * @param file backup file to open
+     * @return writer that encodes the file as UTF-8
+     * @throws IOException if the file operation fails
      */
     static BufferedWriter openWriter(File file) throws IOException {
         return new BufferedWriter(new FileWriter(file, StandardCharsets.UTF_8));
@@ -95,6 +114,7 @@ public final class ParkSave {
     /**
      * Loads a fresh park and reports bad rows without interrupting the rest of the file.
      *
+     * @param file backup to read
      * @return the restored park, or null when the file could not be read
      */
     public ThemePark load(File file) {
@@ -137,6 +157,10 @@ public final class ParkSave {
 
     /**
      * Writes the people referenced by the park, then the counters and attractions.
+     *
+     * @param writer buffered writer for the backup
+     * @param park park whose records are being used
+     * @throws IOException if the file operation fails
      */
     private void writePark(BufferedWriter writer, ThemePark park) throws IOException {
         List<Attraction> attractions = park.getAttractions();
@@ -187,6 +211,12 @@ public final class ParkSave {
 
     /**
      * Writes the reception party, programme and passport entries when present.
+     *
+     * @param writer buffered writer for the backup
+     * @param park park whose records are being used
+     * @param visitors visitor records written to the backup
+     * @param visitorIds wristband numbers included in this backup
+     * @throws IOException if the file operation fails
      */
     private void writeExperience(BufferedWriter writer, ThemePark park,
             Map<Integer, Visitor> visitors, List<Integer> visitorIds) throws IOException {
@@ -214,12 +244,17 @@ public final class ParkSave {
 
     /**
      * Keeps one record per staff number and rejects any conflicting details.
+     *
+     * @param staff saved staff records indexed by staff number
+     * @param member staff member whose record is needed
+     * @throws IOException if the same staff number refers to conflicting records
      */
     private void rememberStaff(Map<Integer, Staff> staff, Staff member) throws IOException {
         int id = member.getStaffId();
         Staff known = staff.get(id);
         if (known != null && (!known.getName().equals(member.getName())
-                || known.getAge() != member.getAge() || !known.getRole().equals(member.getRole()))) {
+                || known.getAge() != member.getAge()
+                    || !known.getRole().equals(member.getRole()))) {
             throw new IOException("Conflicting staff details for number " + id + ".");
         }
         staff.put(id, member);
@@ -227,11 +262,17 @@ public final class ParkSave {
 
     /**
      * Keeps one record per wristband number and rejects any conflicting details.
+     *
+     * @param visitors saved visitor records indexed by wristband number
+     * @param visitor visitor identified by their wristband
+     * @throws IOException if the same wristband number refers to conflicting records
      */
-    private void rememberVisitor(Map<Integer, Visitor> visitors, Visitor visitor) throws IOException {
+    private void rememberVisitor(Map<Integer, Visitor> visitors, Visitor visitor)
+            throws IOException {
         int id = visitor.getVisitorId();
         Visitor known = visitors.get(id);
-        if (known != null && (!known.getName().equals(visitor.getName()) || known.getAge() != visitor.getAge()
+        if (known != null && (!known.getName().equals(visitor.getName())
+                || known.getAge() != visitor.getAge()
                 || known.welcomesInteraction() != visitor.welcomesInteraction()
                 || known.hasLeftPark() != visitor.hasLeftPark())) {
             throw new IOException("Conflicting visitor details for wristband " + id + ".");
@@ -243,13 +284,18 @@ public final class ParkSave {
 
     /**
      * Writes an attraction followed by its waiting line and visit history.
+     *
+     * @param writer buffered writer for the backup
+     * @param attraction attraction to write to the backup
+     * @throws IOException if the file operation fails
      */
     private void writeAttraction(BufferedWriter writer, Attraction attraction) throws IOException {
         String code = attraction.getAttractionId();
         Staff operator = attraction.getOperator();
         int operatorId = operator == null ? 0 : operator.getStaffId();
         String details = code + "|" + encode(attraction.getName()) + "|"
-                + attraction.getCapacityPerCycle() + "|" + attraction.getCyclesRun() + "|" + operatorId;
+                + attraction.getCapacityPerCycle() + "|" + attraction.getCyclesRun() + "|"
+                    + operatorId;
         String ages = "|" + attraction.getMinimumAge() + "|" + attraction.getMaximumAge();
         if (attraction instanceof Ride) {
             Ride ride = (Ride) attraction;
@@ -270,6 +316,10 @@ public final class ParkSave {
 
     /**
      * Writes one complete record on its own line.
+     *
+     * @param writer buffered writer for the backup
+     * @param line text of one backup row
+     * @throws IOException if the file operation fails
      */
     private void writeLine(BufferedWriter writer, String line) throws IOException {
         writer.write(line);
@@ -278,8 +328,14 @@ public final class ParkSave {
 
     /**
      * Rebuilds the object described by a row and attaches its line number to any error.
+     *
+     * @param park park whose records are being used
+     * @param line text of one backup row
+     * @param lineNumber one-based row number in the backup
+     * @throws MalformedRecordException if a backup row cannot be parsed or applied
      */
-    private void readRecord(ThemePark park, String line, int lineNumber) throws MalformedRecordException {
+    private void readRecord(ThemePark park, String line, int lineNumber)
+            throws MalformedRecordException {
         String[] fields = line.split("\\|", -1);
         try {
             switch (fields[0]) {
@@ -289,7 +345,8 @@ public final class ParkSave {
                     Staff member = park.registerStaff(staffId, decode(fields[2]),
                             Integer.parseInt(fields[3]), decode(fields[4]));
                     if (member == null) {
-                        throw new IllegalArgumentException("Duplicate staff number " + staffId + ".");
+                        throw new IllegalArgumentException("Duplicate staff number " + staffId
+                                + ".");
                     }
                     break;
                 case "VISITOR":
@@ -348,6 +405,10 @@ public final class ParkSave {
 
     /**
      * Restores a wristband, including checkout when a backup records it.
+     *
+     * @param park park whose records are being used
+     * @param fields columns split from the backup row
+     * @throws InvalidAgeException if a supplied age is negative
      */
     private void readVisitor(ThemePark park, String[] fields) throws InvalidAgeException {
         boolean leftPark = false;
@@ -366,6 +427,10 @@ public final class ParkSave {
 
     /**
      * Looks up the original wristband record for a saved experience.
+     *
+     * @param park park whose records are being used
+     * @param id wristband number to look up
+     * @return saved visitor with the requested wristband number
      */
     private Visitor registeredVisitor(ThemePark park, String id) {
         Visitor visitor = park.findVisitor(Integer.parseInt(id));
@@ -377,6 +442,10 @@ public final class ParkSave {
 
     /**
      * Checks the full attraction record before registering the rebuilt object.
+     *
+     * @param park park whose records are being used
+     * @param fields columns split from the backup row
+     * @param isRide whether the row represents a ride
      */
     private void readAttraction(ThemePark park, String[] fields, boolean isRide) {
         int oldFieldCount = isRide ? 8 : 6;
@@ -418,6 +487,9 @@ public final class ParkSave {
 
     /**
      * Resolves the attraction and visitor before adding a waiting or served record.
+     *
+     * @param park park whose records are being used
+     * @param fields columns split from the backup row
      */
     private void readAttendance(ThemePark park, String[] fields) {
         requireFields(fields, 3);
@@ -442,6 +514,9 @@ public final class ParkSave {
 
     /**
      * Checks the column count before any values are used.
+     *
+     * @param fields columns split from the backup row
+     * @param expected required number of columns
      */
     private void requireFields(String[] fields, int expected) {
         if (fields.length != expected) {
@@ -452,6 +527,9 @@ public final class ParkSave {
 
     /**
      * Reads a written boolean and rejects other values.
+     *
+     * @param field text containing a stored boolean
+     * @return boolean value represented by the field
      */
     private boolean readBoolean(String field) {
         if ("true".equals(field)) {
@@ -465,6 +543,9 @@ public final class ParkSave {
 
     /**
      * Escapes the separator, percent signs and line breaks in a text field.
+     *
+     * @param value text that may contain a separator or line break
+     * @return text escaped for use in a backup column
      */
     private String encode(String value) {
         return value.replace("%", "%25").replace("|", "%7C")
@@ -473,6 +554,9 @@ public final class ParkSave {
 
     /**
      * Decodes a text field, restoring literal percent signs last.
+     *
+     * @param value stored text with backup escape sequences
+     * @return original text restored from the escaped column
      */
     private String decode(String value) {
         return value.replace("%7C", "|").replace("%0D", "\r")

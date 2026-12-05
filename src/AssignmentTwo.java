@@ -13,8 +13,14 @@ import java.util.Scanner;
  * @author Zefei Niu
  */
 public class AssignmentTwo {
+
+    /** Creates the application entry class. */
+    public AssignmentTwo() {
+    }
     /**
      * Opens the park menu, or runs the eight scripted checks with --demo.
+     *
+     * @param args startup arguments, optionally the single flag {@code --demo}
      */
     public static void main(String[] args) {
         if (args.length == 1 && "--demo".equals(args[0])) {
@@ -35,6 +41,9 @@ public class AssignmentTwo {
 
     /**
      * Lets the user open the live desk or run the scripted checks from one entry point.
+     *
+     * @param input scanner for the shared console input
+     * @throws InterruptedException if the calling thread is interrupted while waiting for a worker
      */
     private static void showMainMenu(Scanner input) throws InterruptedException {
         ParkConsole desk = null;
@@ -135,6 +144,8 @@ public class AssignmentTwo {
 
     /**
      * Shows the carousel line before and after taking the first visitor.
+     *
+     * @throws InvalidAgeException if an example passes a negative age outside its validation check
      */
     private static void demonstrateWaitingLine() throws InvalidAgeException {
         System.out.println();
@@ -175,6 +186,8 @@ public class AssignmentTwo {
 
     /**
      * Records a return visit and reviews the carousel history in two orders.
+     *
+     * @throws InvalidAgeException if an example passes a negative age outside its validation check
      */
     private static void demonstrateVisitHistory() throws InvalidAgeException {
         System.out.println();
@@ -194,9 +207,12 @@ public class AssignmentTwo {
         // A fresh lookup carries the same wristband number with the orange side showing.
         Visitor lookup = new Visitor(otherMira.getVisitorId(), otherMira.getName(),
                 otherMira.getAge(), true);
-        printCheck("Same wristband number found", "true", String.valueOf(carousel.hasVisited(lookup)));
-        printCheck("Visitor with no recorded visit", "false", String.valueOf(carousel.hasVisited(sam)));
-        printCheck("Visit count includes the return visit", "4", String.valueOf(carousel.getVisitCount()));
+        printCheck("Same wristband number found", "true",
+                String.valueOf(carousel.hasVisited(lookup)));
+        printCheck("Visitor with no recorded visit", "false",
+                String.valueOf(carousel.hasVisited(sam)));
+        printCheck("Visit count includes the return visit", "4",
+                String.valueOf(carousel.getVisitCount()));
 
         carousel.displayVisitHistory();
         printCheck("Visit history by age", "1002 -> 1003 -> 1003 -> 1001",
@@ -211,6 +227,8 @@ public class AssignmentTwo {
 
     /**
      * Runs the midnight carousel and contrasts an empty ride with an empty show.
+     *
+     * @throws InvalidAgeException if an example passes a negative age outside its validation check
      */
     private static void demonstrateCycles() throws InvalidAgeException {
         System.out.println();
@@ -265,6 +283,8 @@ public class AssignmentTwo {
 
     /**
      * Registers people and attractions and follows three friends around the park.
+     *
+     * @throws InvalidAgeException if an example passes a negative age outside its validation check
      */
     private static void demonstrateParkManagement() throws InvalidAgeException {
         System.out.println();
@@ -282,7 +302,8 @@ public class AssignmentTwo {
         Visitor robin = park.registerVisitor("Robin", 19, true);
         Visitor otherMira = park.registerVisitor("Mira", 21, false);
         printCheck("Wristbands issued in registration order", "1001 / 1002 / 1003",
-                mira.getVisitorId() + " / " + robin.getVisitorId() + " / " + otherMira.getVisitorId());
+                mira.getVisitorId() + " / " + robin.getVisitorId() + " / "
+                        + otherMira.getVisitorId());
 
         Ride wheel = new Ride("10-R01", "Wheel of Fortune Ferris Wheel", 4);
         Show puppetTheatre = new Show("10-S01", "Wheel of Fortune Puppet Theatre", 2);
@@ -350,6 +371,9 @@ public class AssignmentTwo {
 
     /**
      * Adds a group to one attraction's line in the order they arrive.
+     *
+     * @param attraction attraction whose waiting line the group joins
+     * @param group visitors in the order they arrived
      */
     private static void joinGroupLine(Attraction attraction, List<Visitor> group) {
         for (Visitor visitor : group) {
@@ -359,6 +383,9 @@ public class AssignmentTwo {
 
     /**
      * Assigns an operator for one scheduled cycle, then releases them for the next stop.
+     *
+     * @param attraction attraction to run for one cycle
+     * @param operator staff member assigned to run the attraction
      */
     private static void runParkCycle(Attraction attraction, Staff operator) {
         attraction.assignOperator(operator);
@@ -368,6 +395,9 @@ public class AssignmentTwo {
 
     /**
      * Saves the park after the friends split up and verifies normal and damaged backups.
+     *
+     * @throws InvalidAgeException if an example passes a negative age outside its validation check
+     * @throws IOException if the temporary files for the demonstration cannot be prepared or read
      */
     private static void demonstrateParkSave() throws InvalidAgeException, IOException {
         System.out.println();
@@ -391,14 +421,17 @@ public class AssignmentTwo {
         if (restored == null) {
             return;
         }
-        printCheck("Restored number of attractions", "3", String.valueOf(restored.getAttractions().size()));
+        printCheck("Restored number of attractions", "3",
+                String.valueOf(restored.getAttractions().size()));
         for (Attraction attraction : original.getAttractions()) {
-            checkRestoredAttraction(attraction, restored.findAttraction(attraction.getAttractionId()));
+            checkRestoredAttraction(attraction,
+                    restored.findAttraction(attraction.getAttractionId()));
         }
 
         Attraction strength = restored.findAttraction("08-S01");
         boolean ran = strength != null && strength.runCycle();
-        String resumed = strength == null ? "Missing attraction" : ran + " | " + cycleState(strength);
+        String resumed = strength == null ? "Missing attraction" : ran + " | "
+                + cycleState(strength);
         printCheck("Strength resumes with its saved operator and line",
                 "true | cycles 2 | waiting [] | history [1004 -> 1001 -> 1002]", resumed);
         Visitor laterArrival = restored.registerVisitor("Eden", 20, false);
@@ -407,13 +440,16 @@ public class AssignmentTwo {
 
         copyWithBrokenQueueRow(normal, damaged);
         ThemePark recovered = backups.load(damaged);
-        Attraction recoveredStrength = recovered == null ? null : recovered.findAttraction("08-S01");
+        Attraction recoveredStrength = recovered == null
+                ? null : recovered.findAttraction("08-S01");
         String recoveredLine = recoveredStrength == null
                 ? "Missing attraction" : visitorOrder(recoveredStrength.getWaitingVisitors());
-        printCheck("Both valid queue entries survive the damaged row", "1001 -> 1002", recoveredLine);
+        printCheck("Both valid queue entries survive the damaged row", "1001 -> 1002",
+                recoveredLine);
 
         printCheck("Missing backup returns to the demonstration", "true",
-                Boolean.toString(backups.load(new File(directory, normal.getName() + ".missing")) == null));
+                Boolean.toString(backups.load(new File(directory, normal.getName()
+                        + ".missing")) == null));
         printCheck("A directory cannot be loaded as a backup", "true",
                 Boolean.toString(backups.load(directory) == null));
         File missingFolder = new File(directory, normal.getName() + ".missing-folder");
@@ -424,6 +460,9 @@ public class AssignmentTwo {
 
     /**
      * Sets the save point after the Ferris wheel, when the friends choose two lines.
+     *
+     * @return park populated with the Part 7 afternoon scenario
+     * @throws InvalidAgeException if a supplied age is negative
      */
     private static ThemePark buildAfternoonPark() throws InvalidAgeException {
         ThemePark park = new ThemePark();
@@ -469,6 +508,9 @@ public class AssignmentTwo {
 
     /**
      * Reports the saved and rebuilt states and compares all fields used by the demonstrations.
+     *
+     * @param original attraction before saving
+     * @param restored attraction read back from the backup
      */
     private static void checkRestoredAttraction(Attraction original, Attraction restored) {
         if (restored == null) {
@@ -484,6 +526,9 @@ public class AssignmentTwo {
 
     /**
      * Lists the attraction and personnel details checked during the backup demonstration.
+     *
+     * @param attraction attraction whose saved settings will be compared
+     * @return formatted settings used to compare the original and restored attraction
      */
     private static String backupDetails(Attraction attraction) {
         String inspection = "";
@@ -501,6 +546,10 @@ public class AssignmentTwo {
 
     /**
      * Inserts one blank wristband number between the two Strength queue entries.
+     *
+     * @param normal source backup with valid records
+     * @param damaged destination backup for the damaged sample
+     * @throws IOException if the source cannot be read or the damaged copy cannot be written
      */
     private static void copyWithBrokenQueueRow(File normal, File damaged) throws IOException {
         BufferedReader reader = ParkSave.openReader(normal);
@@ -526,6 +575,9 @@ public class AssignmentTwo {
 
     /**
      * Runs the Strength show and Hanged Man coaster together after the Ferris wheel.
+     *
+     * @throws InvalidAgeException if an example passes a negative age outside its validation check
+     * @throws InterruptedException if the calling thread is interrupted while waiting for a worker
      */
     private static void demonstrateConcurrentCycles()
             throws InvalidAgeException, InterruptedException {
@@ -550,7 +602,8 @@ public class AssignmentTwo {
         runParkCycle(wheel, wheelOperator);
 
         AttendanceCounter attendance = new AttendanceCounter(park.reportAttendance());
-        printCheck("Park tally before the workers start", "3", String.valueOf(attendance.getTotal()));
+        printCheck("Park tally before the workers start", "3",
+                String.valueOf(attendance.getTotal()));
         strength.assignOperator(theatreKeeper);
         coaster.assignOperator(coasterOperator);
         strength.addVisitorToQueue(mira);
@@ -575,10 +628,13 @@ public class AssignmentTwo {
         AttractionCycleTask oneRider = new AttractionCycleTask(coaster, attendance);
         runTogether(emptyShow, oneRider);
         printCheck("Empty show completes its second cycle", "true / 0 / 2",
-                emptyShow.isFinished() + " / " + emptyShow.getServed() + " / " + strength.getCyclesRun());
+                emptyShow.isFinished() + " / " + emptyShow.getServed() + " / "
+                        + strength.getCyclesRun());
         printCheck("Coaster serves one more visitor", "true / 1 / 2",
-                oneRider.isFinished() + " / " + oneRider.getServed() + " / " + coaster.getCyclesRun());
-        printCheck("Final park tally after the second pair", "7", String.valueOf(attendance.getTotal()));
+                oneRider.isFinished() + " / " + oneRider.getServed() + " / "
+                        + coaster.getCyclesRun());
+        printCheck("Final park tally after the second pair", "7",
+                String.valueOf(attendance.getTotal()));
         printCheck("Final tally agrees with attraction histories", "true",
                 Boolean.toString(attendance.getTotal() == park.reportAttendance()));
         System.out.println("Part 8 complete.");
@@ -586,6 +642,10 @@ public class AssignmentTwo {
 
     /**
      * Starts both workers before joining them so each attraction can run independently.
+     *
+     * @param first task for the first attraction
+     * @param second task for the second attraction
+     * @throws InterruptedException if the calling thread is interrupted while waiting for a worker
      */
     private static void runTogether(AttractionCycleTask first, AttractionCycleTask second)
             throws InterruptedException {
@@ -600,6 +660,10 @@ public class AssignmentTwo {
 
     /**
      * Shows the waiting line, history and cycle count around one attempt.
+     *
+     * @param description label printed with the check result
+     * @param attraction attraction whose current cycle state is checked
+     * @param expected value the check expects
      */
     private static void checkCycle(String description, Attraction attraction, String expected) {
         System.out.println();
@@ -610,6 +674,9 @@ public class AssignmentTwo {
 
     /**
      * Lists the cycle count and wristbands in their current order.
+     *
+     * @param attraction attraction whose cycle, queue and history are summarised
+     * @return current cycle count, waiting order and visit history
      */
     private static String cycleState(Attraction attraction) {
         return "cycles " + attraction.getCyclesRun()
@@ -619,6 +686,8 @@ public class AssignmentTwo {
 
     /**
      * Shows operator handover and the checks that close rides and washrooms.
+     *
+     * @throws InvalidAgeException if an example passes a negative age outside its validation check
      */
     private static void demonstrateAttractions() throws InvalidAgeException {
         System.out.println();
@@ -642,8 +711,10 @@ public class AssignmentTwo {
         printCheck("Carousel operator restored", "true",
                 Boolean.toString(carousel.getOperator() == operator));
 
-        checkInspection("Carousel passes inspection", inspector, carousel, true, "true / Passed / true");
-        checkInspection("Washroom passes inspection", inspector, washroom, true, "true / Passed / true");
+        checkInspection("Carousel passes inspection", inspector, carousel, true,
+                "true / Passed / true");
+        checkInspection("Washroom passes inspection", inspector, washroom, true,
+                "true / Passed / true");
         checkInspection("Washroom stays closed after a failed check", inspector, washroom, false,
                 "true / Failed / false");
         checkInspection("Washroom reopens after a successful recheck", inspector, washroom, true,
@@ -665,6 +736,12 @@ public class AssignmentTwo {
 
     /**
      * Verifies closure during a check, the recorded result and the final status.
+     *
+     * @param description label printed with the check result
+     * @param inspector staff member performing the check
+     * @param facility facility being inspected
+     * @param passed whether the inspection passed
+     * @param expected value the check expects
      */
     private static void checkInspection(String description, Staff inspector, Inspectable facility,
             boolean passed, String expected) {
@@ -676,6 +753,8 @@ public class AssignmentTwo {
 
     /**
      * Demonstrates registration, age sorting, wristbands and identity checks.
+     *
+     * @throws InvalidAgeException if an example passes a negative age outside its validation check
      */
     private static void demonstratePeople() throws InvalidAgeException {
         System.out.println();
@@ -734,6 +813,10 @@ public class AssignmentTwo {
      * Issues the next wristband in this reception demonstration.
      *
      * @param visitors the list of successful registrations in this run
+     * @param name name displayed in the register
+     * @param age age in whole years
+     * @param welcomesInteraction whether the visitor wears the interactive side of the wristband
+     * @return newly registered visitor with an assigned wristband number
      * @throws InvalidAgeException if the age is negative
      */
     private static Visitor registerVisitor(List<Visitor> visitors, String name, int age,
@@ -748,6 +831,9 @@ public class AssignmentTwo {
 
     /**
      * Lists wristband numbers in the supplied order.
+     *
+     * @param visitors visitors to process in list order
+     * @return wristband numbers in the supplied order, joined by arrows
      */
     private static String visitorOrder(List<Visitor> visitors) {
         String order = "";
@@ -762,6 +848,10 @@ public class AssignmentTwo {
 
     /**
      * Prints the result and shows both values when a check fails.
+     *
+     * @param description label printed with the check result
+     * @param expected value the check expects
+     * @param actual value produced by the example
      */
     private static void printCheck(String description, String expected, String actual) {
         if (expected.equals(actual)) {
