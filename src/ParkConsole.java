@@ -18,12 +18,8 @@ public final class ParkConsole {
     private static final String PORTRAITS = "15-R01";
     private static final String COASTER = "12-R01";
 
-    /* Age limits used for this park simulation. */
+    /* Highest age accepted when registering a person at the desk. */
     private static final int MAX_AGE = 120;
-    private static final int COASTER_MIN_AGE = 12;
-    private static final int COASTER_MAX_AGE = 65;
-    private static final int PORTRAIT_MIN_AGE = 12;
-    private static final int CHARIOT_MIN_AGE = 8;
 
     /* The day stays available between sessions without creating project files. */
     private static final File DEFAULT_SAVE = new File(System.getProperty("java.io.tmpdir"),
@@ -47,10 +43,16 @@ public final class ParkConsole {
         park.registerAttraction(new Ride(WHEEL, "Wheel of Fortune Ferris Wheel", 4));
         park.registerAttraction(new Show("10-S01", "Wheel of Fortune Puppet Theatre", 12));
         park.registerAttraction(new Show("08-S01", "Strength Puppet Show", 12));
-        park.registerAttraction(new Ride(COASTER, "Hanged Man Roller Coaster", 4));
+        Ride coaster = new Ride(COASTER, "Hanged Man Roller Coaster", 4);
+        coaster.setAgeLimits(12, 65);
+        park.registerAttraction(coaster);
         park.registerAttraction(new Ride("13-R01", "Death Midnight Carousel", 4));
-        park.registerAttraction(new Ride(PORTRAITS, "Devil Portrait House", 4));
-        park.registerAttraction(new Ride(CHARIOT, "Chariot Bumper Cars", 4));
+        Ride portraits = new Ride(PORTRAITS, "Devil Portrait House", 4);
+        portraits.setAgeLimits(12, Integer.MAX_VALUE);
+        park.registerAttraction(portraits);
+        Ride bumperCars = new Ride(CHARIOT, "Chariot Bumper Cars", 4);
+        bumperCars.setAgeLimits(8, Integer.MAX_VALUE);
+        park.registerAttraction(bumperCars);
         park.registerAttraction(new Ride(MOON, "Moon Night Voyage", 4));
         park.registerAttraction(new Show("17-S01", "Star Fountain Show", 24));
     }
@@ -154,7 +156,7 @@ public final class ParkConsole {
             } else if (attraction instanceof Ride && !((Ride) attraction).isOpen()) {
                 status = " | closed for inspection";
             }
-            System.out.println(attraction + ageNotice(attraction.getAttractionId()) + status);
+            System.out.println(attraction + ageNotice(attraction) + status);
         }
     }
 
@@ -468,7 +470,8 @@ public final class ParkConsole {
         checkMoonSchedule(attraction);
         String code = attraction.getAttractionId();
         boolean teamRound = CHARIOT.equals(code) && park.isAfterSunset();
-        if (minimumAge(code) == 0 && !teamRound) {
+        if (!teamRound && attraction.getMinimumAge() == 0
+                && attraction.getMaximumAge() == Integer.MAX_VALUE) {
             return;
         }
         List<Visitor> waiting = attraction.getWaitingVisitors();
@@ -486,36 +489,31 @@ public final class ParkConsole {
 
     /**
      * Supplies the age restriction used by both the map and the selection menu.
+     *
+     * @param attraction the attraction whose rule will be shown
+     * @return the age range to append, or an empty string for an unrestricted attraction
      */
-    static String ageNotice(String code) {
-        int minimum = minimumAge(code);
-        if (COASTER.equals(code)) {
-            return " | ages " + minimum + "-" + COASTER_MAX_AGE;
+    static String ageNotice(Attraction attraction) {
+        int minimum = attraction.getMinimumAge();
+        int maximum = attraction.getMaximumAge();
+        if (maximum != Integer.MAX_VALUE) {
+            return " | ages " + minimum + "-" + maximum;
         }
         return minimum == 0 ? "" : " | ages " + minimum + "+";
     }
 
     /**
-     * Gets the minimum age in the current park programme.
-     */
-    private static int minimumAge(String code) {
-        switch (code) {
-            case COASTER: return COASTER_MIN_AGE;
-            case PORTRAITS: return PORTRAIT_MIN_AGE;
-            case CHARIOT: return CHARIOT_MIN_AGE;
-            default: return 0;
-        }
-    }
-
-    /**
      * Applies the same age rule at the queue entrance and at boarding.
+     *
+     * @param attraction the attraction the visitor wants to use
+     * @param guest the visitor whose age is checked
+     * @throws IllegalArgumentException if the age is outside the attraction's range
      */
     private void checkAdmissionAge(Attraction attraction, Visitor guest) {
-        String code = attraction.getAttractionId();
-        if (guest.getAge() < minimumAge(code)
-                || (COASTER.equals(code) && guest.getAge() > COASTER_MAX_AGE)) {
+        if (!attraction.allowsAge(guest.getAge())) {
             throw new IllegalArgumentException("Wristband " + guest.getVisitorId()
-                    + " (age " + guest.getAge() + ") cannot enter " + attraction.getName() + ageNotice(code) + ".");
+                    + " (age " + guest.getAge() + ") cannot enter " + attraction.getName()
+                    + ageNotice(attraction) + ".");
         }
     }
 

@@ -236,7 +236,7 @@ final class ParkMenu {
             String code = venue.getAttractionId();
             if (!code.equals(exclude) && (!inspection || venue instanceof Inspectable)) {
                 venues.add(venue);
-                labels.add(code + " | " + venue.getName() + ParkConsole.ageNotice(code));
+                labels.add(code + " | " + venue.getName() + ParkConsole.ageNotice(venue));
             }
         }
         if (venues.isEmpty()) {
