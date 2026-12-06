@@ -15,8 +15,7 @@ final class ParkMenu {
     /** The last badge option shown when editing an existing role. */
     private static final int KEEP_ROLE = 5;
 
-    /* The desk and menu share the same stream so prompts consume one answer at a time. */
-    /** Reads menu choices and form fields. */
+    /** Reads menu choices and form fields from the same scanner as the park desk. */
     private final Scanner input;
 
     /**

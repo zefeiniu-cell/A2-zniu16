@@ -23,6 +23,7 @@ public final class ParkSave {
     /** Creates a reader and writer for park backups. */
     public ParkSave() {
     }
+
     /**
      * Writes the park to a temporary file and replaces the backup after writing succeeds.
      *

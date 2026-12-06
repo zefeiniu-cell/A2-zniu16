@@ -17,6 +17,7 @@ public class AssignmentTwo {
     /** Creates the application entry class. */
     public AssignmentTwo() {
     }
+
     /**
      * Opens the park menu, or runs the eight scripted checks with --demo.
      *

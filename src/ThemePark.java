@@ -12,10 +12,6 @@ import java.util.Set;
  * @author Zefei Niu
  */
 public final class ThemePark {
-
-    /** Creates an empty park with wristband numbering ready to start. */
-    public ThemePark() {
-    }
     /** The first wristband number issued on a new day. */
     static final int FIRST_VISITOR_ID = 1001;
 
@@ -39,6 +35,10 @@ public final class ThemePark {
 
     /** The lighting cue for Chariot and the Moon's first sailing. */
     private boolean afterSunset;
+
+    /** Creates an empty park with wristband numbering ready to start. */
+    public ThemePark() {
+    }
 
     /**
      * Adds an attraction under its map code and protects any existing entry.

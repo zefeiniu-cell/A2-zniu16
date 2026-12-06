@@ -12,6 +12,7 @@ final class AttractionCycleTask implements Runnable {
 
     /** Number served, or the refusal result before a successful cycle. */
     private int served = Attraction.CYCLE_REFUSED;
+
     /** Whether the worker reached the end of its cycle task. */
     private boolean finished;
 

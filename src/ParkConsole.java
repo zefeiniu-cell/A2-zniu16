@@ -25,8 +25,7 @@ public final class ParkConsole {
     /** Highest age accepted when registering a person at the desk. */
     private static final int MAX_AGE = 120;
 
-    /* Each working directory keeps its own default backup. */
-    /** The filename used when saving or loading without a path. */
+    /** The default backup file in the working directory when no path is given. */
     private static final File DEFAULT_SAVE = new File("arcana-live.txt");
 
     /** Park currently being operated at this desk. */
